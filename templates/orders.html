@@ -22,6 +22,7 @@
     <div class="row-side">
       <div class="row-amount">{{ o.total|money }} تومان</div>
       <a class="btn btn-ghost btn-small" href="{{ url_for('main.invoice', order_no=o.order_no) }}">فاکتور</a>
+      <a class="btn btn-ghost btn-small" href="{{ url_for('main.order_edit', order_no=o.order_no) }}">ویرایش</a>
     </div>
   </li>
   {% endfor %}

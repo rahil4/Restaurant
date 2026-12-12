@@ -228,6 +228,8 @@ input:focus {
 }
 .food-row:last-child { border-bottom: none; }
 .food-row.has-qty { background: linear-gradient(90deg, rgba(201, 146, 46, .12), transparent 70%); border-radius: 10px; }
+.food-row.removed { opacity: .5; }
+.food-row.removed .food-name { text-decoration: line-through; }
 
 .food-name { font-weight: 700; font-size: 15.5px; }
 .food-price { color: var(--muted); font-size: 14px; }
@@ -279,6 +281,9 @@ input:focus {
 }
 .dock-item b { font-size: 16px; }
 .dock-item.total { color: var(--pomegranate); font-weight: 800; }
+.dock-actions { display: flex; gap: 8px; }
+.dock-actions .btn-big { width: auto; flex: 1; }
+.cancel-btn { background: #fff; }
 
 /* ===== فهرست ردیفی ===== */
 .row-list { list-style: none; margin: 0; padding: 0; }

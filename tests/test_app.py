@@ -275,5 +275,132 @@ class FunctionalTests(unittest.TestCase):
         self.assertTrue(r.headers.get("Location", "").endswith("/customers"))
 
 
+    # -- ویرایش فاکتور -------------------------------------------------- #
+    def test_edit_order_items_and_totals(self):
+        self._create_order(items=[{"food_id": 1, "qty": 2}, {"food_id": 2, "qty": 1}], discount=50000)
+        r = self.client.post("/orders/1001/edit", json={
+            "items": [{"food_id": 1, "qty": 1}, {"food_id": 3, "qty": 2}],
+            "discount": 100000,
+            "customer_name": "ویرایش‌شده",
+        })
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("/orders/1001/invoice", r.get_json()["invoice_url"])
+
+        conn = self._db()
+        o = conn.execute("SELECT * FROM orders WHERE order_no = 1001").fetchone()
+        lines = conn.execute(
+            "SELECT * FROM order_items WHERE order_id = ? ORDER BY id", (o["id"],)
+        ).fetchall()
+        conn.close()
+        # food1: 850000×1 + food3: 800000×2 = 2,450,000
+        self.assertEqual(o["subtotal"], 2450000)
+        self.assertEqual(o["discount"], 100000)
+        self.assertEqual(o["total"], 2350000)
+        self.assertEqual(o["customer_name"], "ویرایش‌شده")
+        self.assertEqual(len(lines), 2)  # food2 حذف و food3 اضافه شد
+        self.assertEqual(lines[0]["food_name"], "چلوکباب نگین‌دار")
+        self.assertEqual(lines[0]["qty"], 1)
+
+        html = self.client.get("/orders/1001/invoice").data.decode("utf-8")
+        self.assertIn("ویرایش‌شده", html)
+        self.assertIn("۲٬۳۵۰٬۰۰۰", html)
+
+    def test_edit_keeps_original_unit_price(self):
+        self._create_order(items=[{"food_id": 4, "qty": 1}])  # خوراک بناب ۶۰۰٬۰۰۰
+        # تغییر قیمت منو پس از ثبت سفارش
+        r = self.client.post("/menu/4/edit", data={"name": "خوراک بناب", "price": "700000", "category": "خوراک"})
+        self.assertEqual(r.status_code, 302)
+        # ویرایش تعداد — قیمت واحد خط باید همان ۶۰۰٬۰۰۰ بماند
+        r = self.client.post("/orders/1001/edit", json={
+            "items": [{"food_id": 4, "qty": 2}], "discount": 0, "customer_name": ""})
+        self.assertEqual(r.status_code, 200)
+        conn = self._db()
+        o = conn.execute("SELECT * FROM orders WHERE order_no = 1001").fetchone()
+        line = conn.execute("SELECT * FROM order_items WHERE order_id = ?", (o["id"],)).fetchone()
+        conn.close()
+        self.assertEqual(line["unit_price"], 600000)
+        self.assertEqual(line["line_total"], 1200000)
+        self.assertEqual(o["total"], 1200000)
+
+    def test_edit_cannot_add_inactive_food(self):
+        self._create_order(items=[{"food_id": 1, "qty": 1}])
+        self.client.post("/menu/2/toggle", data={"next": "/menu"})  # غیرفعال‌کردن food2
+        r = self.client.post("/orders/1001/edit", json={
+            "items": [{"food_id": 1, "qty": 1}, {"food_id": 2, "qty": 1}],
+            "discount": 0, "customer_name": ""})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("فعال", r.get_json()["error"])
+
+    def test_edit_existing_inactive_line_allowed(self):
+        self._create_order(items=[{"food_id": 1, "qty": 1}, {"food_id": 2, "qty": 1}])
+        self.client.post("/menu/2/toggle", data={"next": "/menu"})
+        r = self.client.post("/orders/1001/edit", json={
+            "items": [{"food_id": 1, "qty": 1}, {"food_id": 2, "qty": 3}],
+            "discount": 0, "customer_name": ""})
+        self.assertEqual(r.status_code, 200)
+        conn = self._db()
+        o = conn.execute("SELECT * FROM orders WHERE order_no = 1001").fetchone()
+        line = conn.execute(
+            "SELECT * FROM order_items WHERE order_id = ? AND food_id = 2", (o["id"],)
+        ).fetchone()
+        conn.close()
+        self.assertEqual(line["qty"], 3)
+        self.assertEqual(line["unit_price"], 650000)  # قیمت اولیه حفظ شد
+
+    def test_edit_validation_rules(self):
+        self._create_order(items=[{"food_id": 1, "qty": 1}])
+        # تخفیف بیشتر از جمع
+        r = self.client.post("/orders/1001/edit", json={
+            "items": [{"food_id": 1, "qty": 1}], "discount": 900000, "customer_name": ""})
+        self.assertEqual(r.status_code, 400)
+        # خالی‌کردن همهٔ اقلام
+        r = self.client.post("/orders/1001/edit", json={"items": [], "discount": 0, "customer_name": ""})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("حداقل", r.get_json()["error"])
+        # تعداد نامعتبر
+        r = self.client.post("/orders/1001/edit", json={
+            "items": [{"food_id": 1, "qty": 0}], "discount": 0, "customer_name": ""})
+        self.assertEqual(r.status_code, 400)
+
+    def test_edit_orphan_line_preserved_and_removable(self):
+        self._create_order(items=[{"food_id": 1, "qty": 1}, {"food_id": 2, "qty": 1}])
+        conn = self._db()
+        o = conn.execute("SELECT * FROM orders WHERE order_no = 1001").fetchone()
+        orphan = conn.execute(
+            "SELECT * FROM order_items WHERE order_id = ? AND food_id = 1", (o["id"],)
+        ).fetchone()
+        conn.execute("UPDATE order_items SET food_id = NULL WHERE id = ?", (orphan["id"],))
+        conn.commit()
+        conn.close()
+
+        # ویرایش بدون دست‌زدن به خط یتیم → باید حفظ شود
+        r = self.client.post("/orders/1001/edit", json={
+            "items": [{"food_id": 2, "qty": 2}], "discount": 0, "customer_name": ""})
+        self.assertEqual(r.status_code, 200)
+        conn = self._db()
+        kept = conn.execute("SELECT * FROM order_items WHERE id = ?", (orphan["id"],)).fetchone()
+        conn.close()
+        self.assertIsNotNone(kept)
+        self.assertIsNone(kept["food_id"])
+
+        # حذف صریح خط یتیم
+        r = self.client.post("/orders/1001/edit", json={
+            "items": [{"food_id": 2, "qty": 2}], "remove_ids": [orphan["id"]],
+            "discount": 0, "customer_name": ""})
+        self.assertEqual(r.status_code, 200)
+        conn = self._db()
+        gone = conn.execute("SELECT * FROM order_items WHERE id = ?", (orphan["id"],)).fetchone()
+        o = conn.execute("SELECT * FROM orders WHERE order_no = 1001").fetchone()
+        conn.close()
+        self.assertIsNone(gone)
+        self.assertEqual(o["total"], 1300000)  # فقط ۶۵۰٬۰۰۰×۲
+
+    def test_edit_unknown_order_404(self):
+        r = self.client.post("/orders/9999/edit", json={"items": [{"food_id": 1, "qty": 1}]})
+        self.assertEqual(r.status_code, 404)
+        r = self.client.get("/orders/9999/edit")
+        self.assertEqual(r.status_code, 404)
+
+
 if __name__ == "__main__":
     unittest.main()

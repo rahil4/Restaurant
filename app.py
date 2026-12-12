@@ -594,6 +594,149 @@ def invoice(order_no: int):
     return render_template("invoice.html", order=order, items=items)
 
 
+@bp.route("/orders/<int:order_no>/edit", methods=["GET", "POST"])
+def order_edit(order_no: int):
+    """ویرایش فاکتور: تغییر اقلام، تعداد، تخفیف و نام مشتری."""
+    db = get_db()
+    order = db.execute("SELECT * FROM orders WHERE order_no = ?", (order_no,)).fetchone()
+    if order is None:
+        abort(404)
+
+    if request.method == "GET":
+        items = db.execute(
+            "SELECT * FROM order_items WHERE order_id = ? ORDER BY id", (order["id"],)
+        ).fetchall()
+        foods = db.execute(
+            "SELECT * FROM foods WHERE is_active = 1 ORDER BY sort_order, id"
+        ).fetchall()
+        return render_template("order_edit.html", order=order, items=items, foods=foods)
+
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        data = {}
+
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        rows = db.execute(
+            "SELECT * FROM order_items WHERE order_id = ?", (order["id"],)
+        ).fetchall()
+        by_food = {r["food_id"]: r for r in rows if r["food_id"] is not None}
+        orphan_ids = {r["id"] for r in rows if r["food_id"] is None}
+
+        # خطوطی که باید حذف شوند (فقط خطوط بدون غذا نیاز به حذف صریح دارند)
+        remove_ids = set()
+        raw_remove = data.get("remove_ids") or []
+        if not isinstance(raw_remove, list):
+            raise ValueError("درخواست نامعتبر است.")
+        for rid in raw_remove:
+            remove_ids.add(parse_int(rid, 1, 10 ** 9, "شناسهٔ قلم"))
+        remove_ids &= {r["id"] for r in rows}
+
+        kept_orphans = [r for r in rows if r["food_id"] is None and r["id"] not in remove_ids]
+
+        # اقلام جدید (food_id → qty)
+        items_in = data.get("items") or []
+        if not isinstance(items_in, list):
+            raise ValueError("اقلام سفارش نامعتبر است.")
+        qty_map = {}
+        for it in items_in:
+            if not isinstance(it, dict):
+                raise ValueError("اقلام سفارش نامعتبر است.")
+            food_id = parse_int(it.get("food_id"), 1, 10 ** 9, "شناسهٔ غذا")
+            qty = parse_int(it.get("qty"), 1, MAX_QTY, "تعداد")
+            qty_map[food_id] = qty_map.get(food_id, 0) + qty
+            if qty_map[food_id] > MAX_QTY:
+                raise ValueError(f"حداکثر تعداد هر غذا {fa_num(MAX_QTY)} است.")
+
+        if len(qty_map) + len(kept_orphans) == 0:
+            raise ValueError("فاکتور باید حداقل یک قلم داشته باشد.")
+        if len(qty_map) + len(kept_orphans) > MAX_ITEMS:
+            raise ValueError(f"حداکثر {fa_num(MAX_ITEMS)} غذای متفاوت مجاز است.")
+
+        subtotal = 0
+        lines = []  # (food_id, name, unit_price, qty, line_total, existing_row|None)
+        if qty_map:
+            placeholders = ",".join("?" * len(qty_map))
+            foods = db.execute(
+                f"SELECT id, name, price, is_active FROM foods WHERE id IN ({placeholders})",
+                list(qty_map),
+            ).fetchall()
+            food_map = {f["id"]: f for f in foods}
+            for food_id, qty in qty_map.items():
+                f = food_map.get(food_id)
+                old = by_food.get(food_id)
+                if f is None and old is None:
+                    raise ValueError("یکی از غذاها یافت نشد.")
+                if old is not None:
+                    # قیمت اولیهٔ خط فاکتور حفظ می‌شود
+                    unit, name = old["unit_price"], old["food_name"]
+                else:
+                    if not f["is_active"]:
+                        raise ValueError(f"غذای «{f['name']}» فعال نیست و قابل افزودن نیست.")
+                    unit, name = f["price"], f["name"]
+                line_total = unit * qty
+                subtotal += line_total
+                lines.append((food_id, name, unit, qty, line_total, old))
+        for r in kept_orphans:
+            subtotal += r["line_total"]
+
+        discount = parse_money(data.get("discount", 0) or 0, MAX_MONEY)
+        if discount > subtotal:
+            raise ValueError("تخفیف نمی‌تواند بیشتر از جمع سفارش باشد.")
+        total = subtotal - discount
+
+        raw_name = (data.get("customer_name") or "").strip()
+        customer_name = check_name(raw_name) if raw_name else ""
+        customer_id = None
+        if customer_name:
+            matches = db.execute(
+                "SELECT id FROM customers WHERE skey = ?", (search_key(customer_name),)
+            ).fetchall()
+            if len(matches) == 1:
+                customer_id = matches[0]["id"]
+
+        # اعمال تغییرات
+        kept_ids = set()
+        for food_id, name, unit, qty, line_total, old in lines:
+            if old is not None:
+                db.execute(
+                    "UPDATE order_items SET qty = ?, line_total = ? WHERE id = ?",
+                    (qty, line_total, old["id"]),
+                )
+                kept_ids.add(old["id"])
+            else:
+                db.execute(
+                    "INSERT INTO order_items (order_id, food_id, food_name, unit_price, qty, line_total)"
+                    " VALUES (?, ?, ?, ?, ?, ?)",
+                    (order["id"], food_id, name, unit, qty, line_total),
+                )
+        for r in rows:
+            if r["id"] in kept_ids:
+                continue
+            if r["food_id"] is None:
+                if r["id"] in remove_ids:
+                    db.execute("DELETE FROM order_items WHERE id = ?", (r["id"],))
+            else:
+                db.execute("DELETE FROM order_items WHERE id = ?", (r["id"],))
+
+        db.execute(
+            "UPDATE orders SET subtotal = ?, discount = ?, total = ?,"
+            " customer_id = ?, customer_name = ?, skey = ? WHERE id = ?",
+            (subtotal, discount, total, customer_id, customer_name,
+             search_key(customer_name), order["id"]),
+        )
+        db.execute("COMMIT")
+    except ValueError as e:
+        db.execute("ROLLBACK")
+        return jsonify(ok=False, error=str(e)), 400
+    except Exception:
+        db.execute("ROLLBACK")
+        raise
+
+    return jsonify(ok=True, order_no=order_no,
+                   invoice_url=url_for("main.invoice", order_no=order_no))
+
+
 # --- مشتریان --------------------------------------------------------------- #
 @bp.route("/customers", methods=["GET", "POST"])
 def customers_page():

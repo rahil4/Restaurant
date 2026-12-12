@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% set active_nav = 'orders' %}
+{% block title %}ویرایش فاکتور سفارش {{ order.order_no|fa }} — {{ RESTAURANT_NAME }}{% endblock %}
+{% block body_class %}page-order{% endblock %}
+
+{% block content %}
+<h1 class="page-title">ویرایش فاکتور سفارش {{ order.order_no|fa }}</h1>
+
+<section class="panel">
+  <h2 class="panel-title">اقلام فاکتور</h2>
+  <div class="food-list" id="lines-list">
+    {% for it in items %}
+    <div class="food-row line-row{{ ' orphan' if it.food_id is none }}"
+         data-item-id="{{ it.id }}" data-food-id="{{ it.food_id or '' }}"
+         data-name="{{ it.food_name }}" data-unit="{{ it.unit_price }}" data-qty="{{ it.qty }}">
+      <div class="food-info">
+        <div class="food-name">{{ it.food_name }}
+          {% if it.food_id is none %}
+          <span class="badge badge-off">غذای حذف‌شده از منو</span>
+          {% endif %}
+        </div>
+        <div class="food-price">
+          <span data-line-total>{{ (it.unit_price * it.qty)|money }}</span> تومان
+          <span class="hint">(قیمت واحد: {{ it.unit_price|money }})</span>
+        </div>
+      </div>
+      <div class="qty-controls">
+        {% if it.food_id is none %}
+        <button type="button" class="btn btn-danger btn-small" data-act="remove">حذف</button>
+        {% else %}
+        <button type="button" class="qty-btn minus" data-act="minus" aria-label="کاهش تعداد">−</button>
+        <span class="qty" data-qty>{{ it.qty|fa }}</span>
+        <button type="button" class="qty-btn plus" data-act="plus" aria-label="افزایش تعداد">+</button>
+        <button type="button" class="btn btn-danger btn-small" data-act="remove">حذف</button>
+        {% endif %}
+      </div>
+    </div>
+    {% else %}
+    <p class="empty">فاکتور قلمی ندارد.</p>
+    {% endfor %}
+  </div>
+</section>
+
+{% set have = items | selectattr('food_id') | map(attribute='food_id') | list %}
+<section class="panel">
+  <h2 class="panel-title">افزودن از منو</h2>
+  <div class="food-list" id="add-list">
+    {% for f in foods if f.id not in have %}
+    <div class="food-row" data-id="{{ f.id }}" data-name="{{ f.name }}" data-price="{{ f.price }}">
+      <div class="food-info">
+        <div class="food-name">{{ f.name }}</div>
+        <div class="food-price">{{ f.price|money }} <span class="unit">تومان</span></div>
+      </div>
+      <div class="qty-controls" role="group" aria-label="تعداد {{ f.name }}">
+        <button type="button" class="qty-btn minus" data-act="minus" aria-label="کاهش تعداد">−</button>
+        <span class="qty" data-qty>۰</span>
+        <button type="button" class="qty-btn plus" data-act="plus" aria-label="افزایش تعداد">+</button>
+      </div>
+    </div>
+    {% else %}
+    <p class="empty">همهٔ غذاهای فعال در فاکتور هستند.</p>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="panel">
+  <h2 class="panel-title">مشتری</h2>
+  <div class="field">
+    <label for="customer-name">نام مشتری (اختیاری)</label>
+    <input id="customer-name" type="text" maxlength="80" value="{{ order.customer_name }}">
+    <small class="hint">اگر نام دقیقاً با یک مشتری ثبت‌شده یکسان باشد، خودکار به همان مشتری وصل می‌شود.</small>
+  </div>
+</section>
+
+<section class="panel">
+  <h2 class="panel-title">تخفیف</h2>
+  <div class="field">
+    <label for="discount">مبلغ تخفیف (تومان)</label>
+    <input id="discount" type="text" inputmode="numeric" class="money-input" value="{{ order.discount }}">
+    <small class="hint">تخفیف نمی‌تواند از جمع سفارش بیشتر باشد.</small>
+  </div>
+</section>
+
+<div class="dock" id="dock">
+  <div class="dock-stats">
+    <span class="dock-item"><b id="dock-count">۰</b> قلم</span>
+    <span class="dock-item">جمع: <b id="dock-subtotal">۰</b></span>
+    <span class="dock-item">تخفیف: <b id="dock-discount">۰</b></span>
+    <span class="dock-item total">قابل پرداخت: <b id="dock-total">۰</b></span>
+  </div>
+  <div class="dock-actions">
+    <button type="button" id="save-edit" class="btn btn-primary btn-big"
+            data-url="{{ url_for('main.order_edit', order_no=order.order_no) }}">ذخیرهٔ تغییرات</button>
+    <a class="btn btn-ghost btn-big cancel-btn" href="{{ url_for('main.invoice', order_no=order.order_no) }}">انصراف</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='js/edit.js') }}"></script>{% endblock %}
