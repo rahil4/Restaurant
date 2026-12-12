@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% set active_nav = 'customers' %}
+{% block title %}مشتریان — {{ RESTAURANT_NAME }}{% endblock %}
+
+{% block content %}
+<h1 class="page-title">مشتریان</h1>
+
+<section class="panel">
+  <h2 class="panel-title">افزودن مشتری جدید</h2>
+  <form method="post" action="{{ url_for('main.customers_page') }}" class="stack-form">
+    <input type="hidden" name="next" value="{{ request.path }}">
+    <div class="field">
+      <label for="name">نام مشتری</label>
+      <input id="name" name="name" type="text" required minlength="2" maxlength="80">
+    </div>
+    <div class="field">
+      <label for="phone">شمارهٔ تلفن (اختیاری)</label>
+      <input id="phone" name="phone" type="tel" inputmode="tel" maxlength="16" placeholder="۰۹۱۲۱۲۳۴۵۶۷">
+    </div>
+    <button type="submit" class="btn btn-primary">ثبت مشتری</button>
+  </form>
+</section>
+
+{% if rows %}
+<ul class="row-list">
+  {% for c in rows %}
+  <li class="row-item">
+    <div class="row-main">
+      <div class="row-title"><a href="{{ url_for('main.customer_detail', cid=c.id) }}">{{ c.name }}</a></div>
+      <div class="row-sub">{% if c.phone %}{{ c.phone|fa }}{% else %}بدون تلفن{% endif %} · ثبت‌شده در {{ c.created_at|jdate }}</div>
+    </div>
+    <div class="row-side row-actions">
+      <a class="btn btn-ghost btn-small" href="{{ url_for('main.customer_detail', cid=c.id) }}">سوابق</a>
+      <button type="button" class="btn btn-ghost btn-small" data-toggle-form="edit-{{ c.id }}">ویرایش</button>
+      <form method="post" action="{{ url_for('main.customer_delete', cid=c.id) }}" class="inline-form confirm-form"
+            data-confirm="مشتری «{{ c.name }}» حذف شود؟ سوابق سفارش‌ها حفظ می‌شود.">
+        <input type="hidden" name="next" value="{{ request.path }}">
+        <button type="submit" class="btn btn-danger btn-small">حذف</button>
+      </form>
+    </div>
+  </li>
+  <li class="row-edit hidden" id="edit-{{ c.id }}">
+    <form method="post" action="{{ url_for('main.customer_edit', cid=c.id) }}" class="stack-form">
+      <input type="hidden" name="next" value="{{ request.path }}">
+      <div class="field">
+        <label>نام</label>
+        <input name="name" type="text" required minlength="2" maxlength="80" value="{{ c.name }}">
+      </div>
+      <div class="field">
+        <label>تلفن</label>
+        <input name="phone" type="tel" maxlength="16" value="{{ c.phone }}">
+      </div>
+      <button type="submit" class="btn btn-primary">ذخیره</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">هنوز مشتری ثبت نشده است.</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,12 @@
+# پوشه‌ها و فایل‌های اجرایی/داده — خارج از گیت
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.khatoon-write-test
+khatoon.db
+khatoon.db-*
+*.db-journal
+*.db-wal
+*.db-shm
+.DS_Store

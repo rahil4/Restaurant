@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% set active_nav = 'order' %}
+{% block title %}ثبت سفارش — {{ RESTAURANT_NAME }}{% endblock %}
+{% block body_class %}page-order{% endblock %}
+
+{% block content %}
+<h1 class="page-title">ثبت سفارش جدید</h1>
+
+<section class="panel">
+  <h2 class="panel-title">منوی امروز</h2>
+  <div class="food-list" id="food-list">
+    {% for f in foods %}
+    <div class="food-row" data-id="{{ f.id }}" data-name="{{ f.name }}" data-price="{{ f.price }}">
+      <div class="food-info">
+        <div class="food-name">{{ f.name }}</div>
+        <div class="food-price">{{ f.price|money }} <span class="unit">تومان</span></div>
+      </div>
+      <div class="qty-controls" role="group" aria-label="تعداد {{ f.name }}">
+        <button type="button" class="qty-btn minus" data-act="minus" aria-label="کاهش تعداد">−</button>
+        <span class="qty" data-qty>۰</span>
+        <button type="button" class="qty-btn plus" data-act="plus" aria-label="افزایش تعداد">+</button>
+      </div>
+    </div>
+    {% else %}
+    <p class="empty">غذای فعالی در منو نیست. از بخش «منو» غذا اضافه کنید.</p>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="panel">
+  <h2 class="panel-title">مشتری</h2>
+  <div class="field">
+    <label for="customer-name">نام مشتری (اختیاری)</label>
+    <input id="customer-name" type="text" autocomplete="off" maxlength="80"
+           placeholder="مثلاً علی محمدی" aria-describedby="customer-hint">
+    <div class="suggest hidden" id="customer-suggest" role="listbox"></div>
+    <small class="hint" id="customer-hint">اگر نام دقیقاً با یک مشتری ثبت‌شده یکسان باشد، خودکار به همان مشتری وصل می‌شود.</small>
+  </div>
+  <label class="check">
+    <input type="checkbox" id="save-customer"> ثبت به‌عنوان مشتری جدید
+  </label>
+  <div class="field hidden" id="phone-wrap">
+    <label for="customer-phone">شمارهٔ تلفن</label>
+    <input id="customer-phone" type="tel" inputmode="tel" maxlength="16" placeholder="۰۹۱۲۱۲۳۴۵۶۷">
+  </div>
+</section>
+
+<section class="panel">
+  <h2 class="panel-title">تخفیف</h2>
+  <div class="field">
+    <label for="discount">مبلغ تخفیف (تومان)</label>
+    <input id="discount" type="text" inputmode="numeric" value="0" class="money-input">
+    <small class="hint">تخفیف نمی‌تواند از جمع سفارش بیشتر باشد.</small>
+  </div>
+</section>
+
+<div class="dock" id="dock">
+  <div class="dock-stats">
+    <span class="dock-item"><b id="dock-count">۰</b> قلم</span>
+    <span class="dock-item">جمع: <b id="dock-subtotal">۰</b></span>
+    <span class="dock-item">تخفیف: <b id="dock-discount">۰</b></span>
+    <span class="dock-item total">قابل پرداخت: <b id="dock-total">۰</b></span>
+  </div>
+  <button type="button" id="submit-order" class="btn btn-primary btn-big">ثبت سفارش</button>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='js/order.js') }}"></script>{% endblock %}

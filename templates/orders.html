@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% set active_nav = 'orders' %}
+{% block title %}سوابق سفارش — {{ RESTAURANT_NAME }}{% endblock %}
+
+{% block content %}
+<h1 class="page-title">سوابق سفارش</h1>
+
+<form class="search-bar" method="get" action="{{ url_for('main.orders_list') }}">
+  <input type="search" name="q" value="{{ q }}" placeholder="جست‌وجو با شمارهٔ سفارش یا نام مشتری…">
+  <button type="submit" class="btn btn-primary">جست‌وجو</button>
+  {% if q %}<a class="btn btn-ghost" href="{{ url_for('main.orders_list') }}">پاک‌کردن</a>{% endif %}
+</form>
+
+{% if rows %}
+<ul class="row-list">
+  {% for o in rows %}
+  <li class="row-item">
+    <div class="row-main">
+      <div class="row-title">سفارش {{ o.order_no|fa }}</div>
+      <div class="row-sub">{{ o.created_at|jlong }}{% if o.customer_name %} · {{ o.customer_name }}{% endif %}</div>
+    </div>
+    <div class="row-side">
+      <div class="row-amount">{{ o.total|money }} تومان</div>
+      <a class="btn btn-ghost btn-small" href="{{ url_for('main.invoice', order_no=o.order_no) }}">فاکتور</a>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% include "_pager.html" %}
+{% else %}
+<p class="empty">سفارشی یافت نشد.</p>
+{% endif %}
+{% endblock %}

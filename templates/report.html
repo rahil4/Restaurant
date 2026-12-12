@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% set active_nav = 'report' %}
+{% block title %}گزارش فروش روزانه — {{ RESTAURANT_NAME }}{% endblock %}
+
+{% block content %}
+<h1 class="page-title">گزارش فروش روزانه</h1>
+
+<section class="panel">
+  <form class="search-bar" method="get" action="{{ url_for('main.report') }}">
+    <div class="field field-grow">
+      <label for="date">تاریخ شمسی</label>
+      <div class="date-row">
+        <input id="date" name="date" type="text" inputmode="numeric" value="{{ date_str }}"
+               placeholder="۱۴۰۳/۰۹/۲۱" data-jalali data-today="{{ today_str }}" autocomplete="off">
+        <button type="button" class="btn btn-ghost" id="today-btn">امروز</button>
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary">نمایش گزارش</button>
+  </form>
+  {% if err %}<p class="form-error">{{ err }}</p>{% endif %}
+</section>
+
+{% if not err %}
+<section class="panel stats">
+  <div class="stat">
+    <div class="stat-value">{{ count|fa }}</div>
+    <div class="stat-label">تعداد سفارش</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value">{{ sales|money }}</div>
+    <div class="stat-label">جمع فروش (تومان)</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value">{{ discounts|money }}</div>
+    <div class="stat-label">جمع تخفیف‌ها (تومان)</div>
+  </div>
+</section>
+
+<h2 class="panel-title">سفارش‌های {{ jdate_long }}</h2>
+{% if rows %}
+<ul class="row-list">
+  {% for o in rows %}
+  <li class="row-item">
+    <div class="row-main">
+      <div class="row-title">سفارش {{ o.order_no|fa }}</div>
+      <div class="row-sub">ساعت {{ o.created_at|jtime }}{% if o.customer_name %} · {{ o.customer_name }}{% endif %}</div>
+    </div>
+    <div class="row-side">
+      <div class="row-amount">{{ o.total|money }} تومان</div>
+      <a class="btn btn-ghost btn-small" href="{{ url_for('main.invoice', order_no=o.order_no) }}">فاکتور</a>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">در این روز سفارشی ثبت نشده است.</p>
+{% endif %}
+{% endif %}
+{% endblock %}

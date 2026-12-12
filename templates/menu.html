@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% set active_nav = 'menu' %}
+{% block title %}مدیریت منو — {{ RESTAURANT_NAME }}{% endblock %}
+
+{% block content %}
+<h1 class="page-title">مدیریت منو</h1>
+
+<section class="panel">
+  <h2 class="panel-title">افزودن غذا</h2>
+  <form method="post" action="{{ url_for('main.menu_page') }}" class="stack-form">
+    <input type="hidden" name="next" value="{{ request.path }}">
+    <div class="field">
+      <label for="name">نام غذا</label>
+      <input id="name" name="name" type="text" required minlength="2" maxlength="80">
+    </div>
+    <div class="field">
+      <label for="price">قیمت (تومان)</label>
+      <input id="price" name="price" type="text" inputmode="numeric" required class="money-input" placeholder="۸۵۰٬۰۰۰">
+    </div>
+    <div class="field">
+      <label for="category">دسته‌بندی (اختیاری)</label>
+      <input id="category" name="category" type="text" maxlength="40" placeholder="مثلاً چلو یا خوراک">
+    </div>
+    <button type="submit" class="btn btn-primary">افزودن به منو</button>
+  </form>
+</section>
+
+<ul class="row-list">
+  {% for f in rows %}
+  <li class="row-item">
+    <div class="row-main">
+      <div class="row-title">{{ f.name }}
+        {% if f.is_active %}
+        <span class="badge badge-ok" title="فعال">{% include "_icon_check.html" %} فعال</span>
+        {% else %}
+        <span class="badge badge-off" title="غیرفعال">{% include "_icon_cross.html" %} غیرفعال</span>
+        {% endif %}
+      </div>
+      <div class="row-sub">{{ f.price|money }} تومان{% if f.category %} · {{ f.category }}{% endif %}</div>
+    </div>
+    <div class="row-side row-actions">
+      <button type="button" class="btn btn-ghost btn-small" data-toggle-form="edit-{{ f.id }}">ویرایش</button>
+      <form method="post" action="{{ url_for('main.menu_toggle', fid=f.id) }}" class="inline-form">
+        <input type="hidden" name="next" value="{{ request.path }}">
+        <button type="submit" class="btn {{ 'btn-warn' if f.is_active else 'btn-ok' }} btn-small">
+          {{ 'غیرفعال‌کردن' if f.is_active else 'فعال‌کردن' }}
+        </button>
+      </form>
+    </div>
+  </li>
+  <li class="row-edit hidden" id="edit-{{ f.id }}">
+    <form method="post" action="{{ url_for('main.menu_edit', fid=f.id) }}" class="stack-form">
+      <input type="hidden" name="next" value="{{ request.path }}">
+      <div class="field">
+        <label>نام غذا</label>
+        <input name="name" type="text" required minlength="2" maxlength="80" value="{{ f.name }}">
+      </div>
+      <div class="field">
+        <label>قیمت (تومان)</label>
+        <input name="price" type="text" inputmode="numeric" required class="money-input" value="{{ f.price }}">
+      </div>
+      <div class="field">
+        <label>دسته‌بندی</label>
+        <input name="category" type="text" maxlength="40" value="{{ f.category }}">
+      </div>
+      <button type="submit" class="btn btn-primary">ذخیره</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% endblock %}

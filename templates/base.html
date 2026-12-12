@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% block title %}{{ RESTAURANT_NAME }}{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+<header class="topbar">
+  <div class="brand"><span class="logo-dot" aria-hidden="true"></span> {{ RESTAURANT_NAME }}</div>
+  <nav class="nav" id="nav">
+    <a href="{{ url_for('main.index') }}" class="{{ 'active' if active_nav == 'order' }}">ثبت سفارش</a>
+    <a href="{{ url_for('main.orders_list') }}" class="{{ 'active' if active_nav == 'orders' }}">سوابق سفارش</a>
+    <a href="{{ url_for('main.customers_page') }}" class="{{ 'active' if active_nav == 'customers' }}">مشتریان</a>
+    <a href="{{ url_for('main.menu_page') }}" class="{{ 'active' if active_nav == 'menu' }}">منو</a>
+    <a href="{{ url_for('main.report') }}" class="{{ 'active' if active_nav == 'report' }}">گزارش روزانه</a>
+    <a href="{{ url_for('main.backup') }}">پشتیبان‌گیری</a>
+  </nav>
+</header>
+
+<div id="flash-data" hidden>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in messages %}<span data-flash="{{ cat }}">{{ msg }}</span>{% endfor %}
+  {% endwith %}
+</div>
+
+<main class="container">
+{% block content %}{% endblock %}
+</main>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<script src="{{ url_for('static', filename='js/common.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
