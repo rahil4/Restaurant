@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}خطا {{ code|fa }} — {{ RESTAURANT_NAME }}{% endblock %}
+
+{% block content %}
+<div class="error-box">
+  <div class="error-code">{{ code|fa }}</div>
+  <p class="error-msg">{{ message }}</p>
+  <a class="btn btn-primary" href="{{ url_for('main.index') }}">بازگشت به صفحهٔ اصلی</a>
+</div>
+{% endblock %}

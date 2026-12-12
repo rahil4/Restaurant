@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% set active_nav = 'orders' %}
+{% block title %}فاکتور سفارش {{ order.order_no|fa }} — {{ RESTAURANT_NAME }}{% endblock %}
+{% block body_class %}page-invoice{% endblock %}
+
+{% block content %}
+<div class="invoice-tools no-print">
+  <button type="button" class="btn btn-primary" id="print-btn">چاپ فاکتور</button>
+  <div class="paper-toggle" role="group" aria-label="اندازهٔ کاغذ">
+    <button type="button" class="btn paper-btn" data-paper="80">کاغذ ۸۰ میلی‌متر</button>
+    <button type="button" class="btn paper-btn" data-paper="58">کاغذ ۵۸ میلی‌متر</button>
+  </div>
+  <a class="btn btn-ghost" href="{{ url_for('main.index') }}">سفارش جدید</a>
+  <a class="btn btn-ghost" href="{{ url_for('main.orders_list') }}">سوابق سفارش</a>
+</div>
+
+<div class="receipt paper-80" id="receipt">
+  <div class="r-head">
+    <div class="r-title">{{ RESTAURANT_NAME }}</div>
+    <div class="r-sub">فاکتور فروش</div>
+  </div>
+
+  <div class="r-meta">
+    <div class="r-row"><span>شمارهٔ سفارش</span><b>{{ order.order_no|fa }}</b></div>
+    <div class="r-row"><span>تاریخ</span><b>{{ order.created_at|jdate }}</b></div>
+    <div class="r-row"><span>ساعت</span><b>{{ order.created_at|jtime }}</b></div>
+    {% if order.customer_name %}
+    <div class="r-row"><span>مشتری</span><b>{{ order.customer_name }}</b></div>
+    {% endif %}
+  </div>
+
+  <table class="r-items">
+    <thead>
+      <tr><th class="r-name">شرح</th><th>تعداد</th><th>قیمت</th><th>جمع</th></tr>
+    </thead>
+    <tbody>
+      {% for it in items %}
+      <tr>
+        <td class="r-name">{{ it.food_name }}</td>
+        <td>{{ it.qty|fa }}</td>
+        <td>{{ it.unit_price|money }}</td>
+        <td>{{ it.line_total|money }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="r-sums">
+    <div class="r-row"><span>جمع کل</span><b>{{ order.subtotal|money }}</b></div>
+    <div class="r-row"><span>تخفیف</span><b>{{ order.discount|money }}</b></div>
+    <div class="r-row r-total"><span>مبلغ قابل پرداخت</span><b>{{ order.total|money }} تومان</b></div>
+  </div>
+
+  <div class="r-foot">از خرید شما سپاسگزاریم</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var receipt = document.getElementById('receipt');
+  var buttons = document.querySelectorAll('.paper-btn');
+  function setPaper(size) {
+    receipt.classList.remove('paper-80', 'paper-58');
+    receipt.classList.add('paper-' + size);
+    document.body.classList.toggle('paper-58', size === '58');
+    buttons.forEach(function (b) {
+      b.classList.toggle('btn-primary', b.dataset.paper === size);
+      b.classList.toggle('btn-ghost', b.dataset.paper !== size);
+    });
+    try { localStorage.setItem('khatoon-paper', size); } catch (e) {}
+  }
+  var saved = '80';
+  try { saved = localStorage.getItem('khatoon-paper') || '80'; } catch (e) {}
+  setPaper(saved === '58' ? '58' : '80');
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () { setPaper(b.dataset.paper); });
+  });
+  document.getElementById('print-btn').addEventListener('click', function () { window.print(); });
+})();
+</script>
+{% endblock %}

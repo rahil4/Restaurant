@@ -1,0 +1,12 @@
+{% if pages > 1 %}
+<nav class="pager" aria-label="صفحه‌بندی">
+  {% set qs = ('&q=' ~ (q|urlencode)) if q else '' %}
+  {% if page > 1 %}
+  <a class="btn btn-ghost btn-small" href="?page={{ page - 1 }}{{ qs }}">قبلی</a>
+  {% endif %}
+  <span class="pg-info">صفحه {{ page|fa }} از {{ pages|fa }}</span>
+  {% if page < pages %}
+  <a class="btn btn-ghost btn-small" href="?page={{ page + 1 }}{{ qs }}">بعدی</a>
+  {% endif %}
+</nav>
+{% endif %}

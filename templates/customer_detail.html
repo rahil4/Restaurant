@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% set active_nav = 'customers' %}
+{% block title %}{{ customer.name }} — {{ RESTAURANT_NAME }}{% endblock %}
+
+{% block content %}
+<h1 class="page-title">{{ customer.name }}</h1>
+
+<section class="panel">
+  <div class="detail-grid">
+    <div><span class="label">تلفن:</span> {% if customer.phone %}{{ customer.phone|fa }}{% else %}—{% endif %}</div>
+    <div><span class="label">تاریخ ثبت:</span> {{ customer.created_at|jdate }}</div>
+    <div><span class="label">تعداد سفارش‌ها:</span> {{ orders|length|fa }}</div>
+  </div>
+  <div class="row-actions">
+    <a class="btn btn-ghost" href="{{ url_for('main.customers_page') }}">بازگشت به مشتریان</a>
+  </div>
+</section>
+
+<h2 class="panel-title">سوابق سفارش‌ها</h2>
+{% if orders %}
+<ul class="row-list">
+  {% for o in orders %}
+  <li class="row-item">
+    <div class="row-main">
+      <div class="row-title">سفارش {{ o.order_no|fa }}</div>
+      <div class="row-sub">{{ o.created_at|jlong }}</div>
+    </div>
+    <div class="row-side">
+      <div class="row-amount">{{ o.total|money }} تومان</div>
+      <a class="btn btn-ghost btn-small" href="{{ url_for('main.invoice', order_no=o.order_no) }}">فاکتور</a>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">برای این مشتری سفارشی ثبت نشده است.</p>
+{% endif %}
+{% endblock %}

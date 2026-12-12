@@ -1,0 +1,580 @@
+/* ===== فونت وزیرمتن (محلی — بدون CDN) ===== */
+@font-face {
+  font-family: 'Vazirmatn';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../fonts/vazirmatn-arabic-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../fonts/vazirmatn-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../fonts/vazirmatn-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* ===== پایه ===== */
+:root {
+  --bg: #faf5ec;
+  --ink: #2b2118;
+  --muted: #7c6a55;
+  --pomegranate: #8e2430;
+  --pomegranate-dark: #6f1a24;
+  --gold: #c9922e;
+  --gold-soft: #f3e3c3;
+  --card: #fffdf8;
+  --line: #e7dccb;
+  --ok: #2e7d4f;
+  --err: #b3261e;
+  --radius: 14px;
+  --shadow: 0 2px 10px rgba(90, 60, 20, .08);
+  --tap: 48px;
+}
+
+* { box-sizing: border-box; }
+
+html { direction: rtl; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Vazirmatn', Tahoma, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.75;
+  -webkit-text-size-adjust: 100%;
+}
+
+a { color: var(--pomegranate); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.hidden { display: none !important; }
+
+/* ===== سربرگ و منو ===== */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: linear-gradient(180deg, var(--pomegranate), var(--pomegranate-dark));
+  color: #fff;
+  box-shadow: var(--shadow);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px 6px;
+  font-weight: 800;
+  font-size: 18px;
+}
+
+.logo-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 3px rgba(201, 146, 46, .35);
+}
+
+.nav {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 4px 10px 10px;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+.nav::-webkit-scrollbar { display: none; }
+
+.nav a {
+  color: #f6e9dd;
+  padding: 10px 14px;
+  border-radius: 999px;
+  font-size: 15px;
+  flex: 0 0 auto;
+}
+.nav a:hover { background: rgba(255, 255, 255, .12); text-decoration: none; }
+.nav a.active { background: var(--gold); color: #33230a; font-weight: 700; }
+
+/* ===== چیدمان ===== */
+.container {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px 14px 40px;
+}
+.page-order .container { padding-bottom: 190px; }
+
+.page-title {
+  font-size: 21px;
+  margin: 6px 2px 14px;
+  color: var(--pomegranate-dark);
+}
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+
+.panel-title {
+  font-size: 17px;
+  margin: 2px 0 12px;
+  color: var(--pomegranate-dark);
+}
+
+.hint { color: var(--muted); font-size: 13px; }
+.empty { color: var(--muted); text-align: center; padding: 24px 8px; }
+.form-error {
+  color: var(--err);
+  border: 1.5px solid var(--err);
+  border-radius: 10px;
+  padding: 8px 12px;
+  background: #fdecea;
+  margin: 8px 0;
+}
+
+/* ===== فرم‌ها ===== */
+.field { margin-bottom: 12px; position: relative; }
+.field label { display: block; font-size: 14px; margin-bottom: 6px; color: var(--muted); font-weight: 600; }
+.field-grow { flex: 1; }
+
+input[type="text"], input[type="tel"], input[type="search"], input[type="number"] {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: #fff;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+}
+input:focus {
+  outline: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(201, 146, 46, .25);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  font-size: 15px;
+  cursor: pointer;
+}
+.check input { width: 20px; height: 20px; }
+
+.stack-form .btn { margin-top: 4px; }
+
+/* ===== دکمه‌ها ===== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 10px 18px;
+  border-radius: 12px;
+  border: 1.5px solid transparent;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform .05s ease, background .15s ease;
+}
+.btn:hover { text-decoration: none; }
+.btn:active { transform: scale(.97); }
+
+.btn-primary { background: var(--pomegranate); color: #fff; }
+.btn-primary:hover { background: var(--pomegranate-dark); }
+.btn-ghost { background: transparent; color: var(--pomegranate); border-color: var(--pomegranate); }
+.btn-ghost:hover { background: rgba(142, 36, 48, .07); }
+.btn-danger { background: var(--err); color: #fff; }
+.btn-warn { background: var(--gold); color: #33230a; }
+.btn-ok { background: var(--ok); color: #fff; }
+.btn-small { min-height: 40px; padding: 6px 12px; font-size: 14px; border-radius: 10px; }
+.btn-big { min-height: 54px; font-size: 17px; width: 100%; }
+
+.inline-form { display: inline-flex; }
+
+/* ===== فهرست غذا ===== */
+.food-list { display: flex; flex-direction: column; }
+
+.food-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.food-row:last-child { border-bottom: none; }
+.food-row.has-qty { background: linear-gradient(90deg, rgba(201, 146, 46, .12), transparent 70%); border-radius: 10px; }
+
+.food-name { font-weight: 700; font-size: 15.5px; }
+.food-price { color: var(--muted); font-size: 14px; }
+.food-price .unit { font-size: 12px; }
+
+.qty-controls { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+
+.qty-btn {
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: 14px;
+  border: none;
+  font-size: 24px;
+  font-weight: 800;
+  cursor: pointer;
+  color: #fff;
+  background: var(--pomegranate);
+  line-height: 1;
+}
+.qty-btn.minus { background: #fff; color: var(--pomegranate); border: 1.5px solid var(--pomegranate); }
+.qty-btn:disabled { opacity: .35; cursor: default; }
+
+.qty {
+  min-width: 34px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+/* ===== نوار پایین سفارش ===== */
+.dock {
+  position: fixed;
+  bottom: 0;
+  right: 0;
+  left: 0;
+  z-index: 45;
+  background: var(--card);
+  border-top: 2px solid var(--gold-soft);
+  box-shadow: 0 -4px 18px rgba(90, 60, 20, .14);
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+}
+.dock-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  justify-content: center;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+.dock-item b { font-size: 16px; }
+.dock-item.total { color: var(--pomegranate); font-weight: 800; }
+
+/* ===== فهرست ردیفی ===== */
+.row-list { list-style: none; margin: 0; padding: 0; }
+
+.row-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 12px 14px;
+  margin-bottom: 10px;
+}
+
+.row-title { font-weight: 700; }
+.row-sub { color: var(--muted); font-size: 13.5px; }
+.row-side { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.row-amount { font-weight: 800; white-space: nowrap; }
+.row-actions { gap: 6px; }
+
+.row-edit {
+  background: var(--card);
+  border: 1.5px dashed var(--gold);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  margin: -4px 0 10px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 2px 10px;
+  vertical-align: middle;
+}
+.badge-ok { background: #e2f2e8; color: var(--ok); }
+.badge-off { background: #f1e6e4; color: var(--err); }
+.icon { width: 13px; height: 13px; }
+
+.detail-grid { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.detail-grid .label { color: var(--muted); }
+
+/* ===== جست‌وجو و صفحه‌بندی ===== */
+.search-bar {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.search-bar input[type="search"] { flex: 1; min-width: 180px; }
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin: 14px 0;
+}
+.pg-info { color: var(--muted); font-size: 14px; }
+
+/* ===== گزارش ===== */
+.date-row { display: flex; gap: 8px; align-items: center; }
+.date-row input { flex: 1; }
+
+.stats {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.stat {
+  flex: 1 1 160px;
+  background: var(--gold-soft);
+  border-radius: 12px;
+  padding: 12px;
+  text-align: center;
+}
+.stat-value { font-size: 20px; font-weight: 800; color: var(--pomegranate-dark); }
+.stat-label { font-size: 13px; color: var(--muted); }
+
+/* ===== پیشنهاد مشتری ===== */
+.suggest {
+  position: absolute;
+  top: calc(100% - 12px);
+  right: 0;
+  left: 0;
+  z-index: 30;
+  background: #fff;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.suggest-item {
+  padding: 10px 12px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--line);
+}
+.suggest-item:last-child { border-bottom: none; }
+.suggest-item:hover { background: var(--gold-soft); }
+.suggest-item .s-phone { color: var(--muted); font-size: 12.5px; }
+
+/* ===== تقویم شمسی ===== */
+.jcal {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 35;
+  width: 280px;
+  background: #fff;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(90, 60, 20, .18);
+  padding: 10px;
+}
+.jcal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+.jcal-head button {
+  min-width: 40px;
+  min-height: 36px;
+  border: none;
+  background: var(--gold-soft);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 700;
+}
+.jcal table { width: 100%; border-collapse: collapse; text-align: center; }
+.jcal th { color: var(--muted); font-size: 12px; padding: 4px 0; }
+.jcal td { padding: 1px; }
+.jcal td button {
+  width: 100%;
+  min-height: 34px;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13.5px;
+}
+.jcal td button:hover { background: var(--gold-soft); }
+.jcal td button.today { outline: 1.5px solid var(--gold); }
+.jcal td button.selected { background: var(--pomegranate); color: #fff; }
+.jcal td.empty span { color: transparent; }
+
+/* ===== toast ===== */
+.toasts {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(92vw, 420px);
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--ink);
+  color: #fff;
+  border-radius: 12px;
+  padding: 11px 14px;
+  font-size: 14.5px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .25);
+  animation: toast-in .18s ease;
+}
+.toast-ok { background: var(--ok); }
+.toast-err { background: var(--err); }
+.toast .icon { width: 16px; height: 16px; flex: 0 0 auto; }
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ===== صفحهٔ خطا ===== */
+.error-box {
+  text-align: center;
+  padding: 40px 16px;
+}
+.error-code {
+  font-size: 64px;
+  font-weight: 800;
+  color: var(--gold);
+}
+.error-msg { font-size: 17px; margin: 10px 0 22px; }
+
+/* ===== فاکتور ===== */
+.invoice-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.paper-toggle { display: flex; gap: 6px; }
+
+.receipt {
+  width: 80mm;
+  max-width: 100%;
+  margin: 0 auto;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  padding: 6mm;
+  font-size: 12.5px;
+  line-height: 1.9;
+}
+.receipt.paper-58 { width: 48mm; font-size: 11px; }
+
+.r-head { text-align: center; }
+.r-title { font-size: 16px; font-weight: 800; }
+.receipt.paper-58 .r-title { font-size: 13.5px; }
+.r-sub { color: var(--muted); margin-bottom: 6px; }
+
+.r-meta { border-top: 1px dashed var(--muted); border-bottom: 1px dashed var(--muted); padding: 6px 0; margin: 6px 0; }
+
+.r-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.r-row span { color: var(--muted); }
+.r-row.r-total { font-size: 14px; font-weight: 800; color: var(--pomegranate-dark); border-top: 1px solid var(--ink); padding-top: 6px; margin-top: 6px; }
+.receipt.paper-58 .r-row.r-total { font-size: 12px; }
+
+.r-items {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 6px 0;
+}
+.r-items th, .r-items td {
+  padding: 3px 2px;
+  text-align: center;
+  border-bottom: 1px dotted var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.r-items th { color: var(--muted); font-size: 11px; border-bottom: 1px solid var(--muted); }
+.r-items .r-name { text-align: right; }
+
+.r-sums { margin-top: 8px; }
+.r-sums .r-row { padding: 2px 0; }
+
+.r-foot {
+  text-align: center;
+  color: var(--muted);
+  border-top: 1px dashed var(--muted);
+  margin-top: 10px;
+  padding-top: 8px;
+  font-size: 11.5px;
+}
+
+/* ===== چاپ حرارتی =====
+   کروم @page{size:80mm auto} را اعمال نمی‌کند؛ بنابراین در چاپ، صفحه
+   چپ‌چین می‌شود تا فاکتور همیشه از لبهٔ چپ کاغذ (لبهٔ ثابت پرینتر) شروع شود. */
+@page { margin: 5mm; size: 80mm auto; }
+
+@media print {
+  html { direction: ltr; }
+  body { background: #fff; }
+  .no-print, .topbar, .toasts, .invoice-tools, #flash-data { display: none !important; }
+  .container { max-width: none; padding: 0; margin: 0; }
+  .receipt {
+    direction: rtl;
+    margin: 0 auto 0 0;   /* چپ‌چین: right:auto, left:0 در چیدمان LTR */
+    width: 70mm;          /* ۸۰ میلی‌متر − ۲×۵ میلی‌متر حاشیه */
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    border-radius: 0;
+    max-width: none;
+  }
+  body.paper-58 .receipt { width: 48mm; font-size: 10px; }
+  .r-row.r-total { border-color: #000; }
+}
+
+/* ===== واکنش‌گرا ===== */
+@media (max-width: 520px) {
+  .brand { font-size: 16px; padding: 10px 12px 4px; }
+  .container { padding: 12px 10px 32px; }
+  .page-order .container { padding-bottom: 210px; }
+  .row-item { flex-wrap: wrap; }
+  .row-side { width: 100%; justify-content: space-between; }
+  .receipt { width: 100%; }
+}
