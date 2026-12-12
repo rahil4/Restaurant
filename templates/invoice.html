@@ -6,6 +6,7 @@
 {% block content %}
 <div class="invoice-tools no-print">
   <button type="button" class="btn btn-primary" id="print-btn">چاپ فاکتور</button>
+  <a class="btn btn-ghost" href="{{ url_for('main.order_edit', order_no=order.order_no) }}">ویرایش فاکتور</a>
   <div class="paper-toggle" role="group" aria-label="اندازهٔ کاغذ">
     <button type="button" class="btn paper-btn" data-paper="80">کاغذ ۸۰ میلی‌متر</button>
     <button type="button" class="btn paper-btn" data-paper="58">کاغذ ۵۸ میلی‌متر</button>
