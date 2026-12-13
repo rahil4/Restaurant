@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% set active_nav = 'hall' %}
+{% block title %}تخت {{ table_no|fa }} — {{ RESTAURANT_NAME }}{% endblock %}
+{% block body_class %}page-hall{% endblock %}
+
+{% block content %}
+<h1 class="page-title">تخت {{ table_no|fa }}</h1>
+
+{% if session %}
+<section class="panel table-head">
+  <div class="detail-grid">
+    <div><span class="label">وضعیت:</span> <span class="badge badge-ok">باز</span></div>
+    <div><span class="label">ورود مشتری:</span> {{ session.opened_at|jlong }}</div>
+    <div><span class="label">مدت حضور:</span>
+      <b class="table-timer" data-timer data-opened-epoch="{{ opened_epoch }}"
+         data-server-now="{{ now_epoch }}">۰۰:۰۰:۰۰</b>
+    </div>
+  </div>
+  <div class="row-actions">
+    <a class="btn btn-primary" href="{{ url_for('main.order_page') }}?session={{ session.id }}">سفارش جدید</a>
+    <form method="post" action="{{ url_for('main.table_close', table_no=table_no) }}"
+          class="inline-form confirm-form" data-confirm="تخت {{ table_no|fa }} بسته و آزاد شود؟">
+      <button type="submit" class="btn btn-danger">بستن تخت</button>
+    </form>
+    <a class="btn btn-ghost" href="{{ url_for('main.index') }}">بازگشت به سالن</a>
+  </div>
+  {% if sums.due > 0 %}
+  <p class="hint">برای بستن تخت، ابتدا همهٔ فاکتورها را تسویه کنید.</p>
+  {% endif %}
+</section>
+
+<h2 class="panel-title">سفارش‌های تخت</h2>
+{% if orders %}
+<ul class="row-list">
+  {% for o in orders %}
+  <li class="row-item">
+    <div class="row-main">
+      <div class="row-title">سفارش {{ o.order_no|fa }}
+        {% if o.settled_at %}
+        <span class="badge badge-ok">تسویه‌شده</span>
+        {% else %}
+        <span class="badge badge-wait">در انتظار تسویه</span>
+        {% endif %}
+      </div>
+      <div class="row-sub">{{ o.created_at|jtime }}{% if o.customer_name %} · {{ o.customer_name }}{% endif %}</div>
+    </div>
+    <div class="row-side">
+      <div class="row-amount">{{ o.total|money }} تومان</div>
+      <a class="btn btn-ghost btn-small" href="{{ url_for('main.invoice', order_no=o.order_no) }}">فاکتور</a>
+      {% if o.settled_at %}
+      <form method="post" action="{{ url_for('main.order_unsettle', order_no=o.order_no) }}" class="inline-form">
+        <input type="hidden" name="next" value="{{ request.path }}">
+        <button type="submit" class="btn btn-warn btn-small">لغو تسویه</button>
+      </form>
+      {% else %}
+      <form method="post" action="{{ url_for('main.order_settle', order_no=o.order_no) }}" class="inline-form">
+        <input type="hidden" name="next" value="{{ request.path }}">
+        <button type="submit" class="btn btn-ok btn-small">دریافت وجه و تسویه</button>
+      </form>
+      {% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+
+<div class="panel totals-box">
+  <div class="r-row"><span>جمع کل تخت</span><b>{{ sums.total|money }} تومان</b></div>
+  <div class="r-row"><span>تسویه‌شده</span><b class="ok-text">{{ sums.settled|money }} تومان</b></div>
+  <div class="r-row r-total"><span>تسویه‌نشده</span><b>{{ sums.due|money }} تومان</b></div>
+</div>
+{% else %}
+<p class="empty">هنوز سفارشی برای این تخت ثبت نشده است.</p>
+{% endif %}
+
+{% else %}
+<section class="panel free-panel">
+  <p class="empty">این تخت خالی است.</p>
+  <form method="post" action="{{ url_for('main.table_open', table_no=table_no) }}">
+    <button type="submit" class="btn btn-primary btn-big">باز کردن تخت (ورود مشتری)</button>
+  </form>
+  <a class="btn btn-ghost btn-big cancel-btn" href="{{ url_for('main.index') }}">بازگشت به سالن</a>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='js/tables.js') }}"></script>{% endblock %}

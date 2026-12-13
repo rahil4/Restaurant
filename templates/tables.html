@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% set active_nav = 'hall' %}
+{% block title %}سالن رستوران — {{ RESTAURANT_NAME }}{% endblock %}
+{% block body_class %}page-hall{% endblock %}
+
+{% block content %}
+<h1 class="page-title">سالن رستوران — وضعیت تخت‌ها</h1>
+
+<div class="hall-summary panel">
+  <span class="dock-item">باز: <b class="hall-open">{{ open_count|fa }}</b></span>
+  <span class="dock-item">خالی: <b>{{ (24 - open_count)|fa }}</b></span>
+  <span class="hint">برای باز کردن تخت خالی یا دیدن تخت باز، روی آن کلیک کنید.</span>
+</div>
+
+<div class="tables-grid">
+  {% for t in tables %}
+  <div class="table-card {{ 'open' if t.session else 'free' }}" data-table-card
+       data-open="{{ 1 if t.session else 0 }}"
+       data-url="{{ url_for('main.table_detail', table_no=t.no) }}"
+       data-open-url="{{ url_for('main.table_open', table_no=t.no) }}"
+       role="button" tabindex="0">
+    <div class="table-no">تخت {{ t.no|fa }}</div>
+    {% if t.session %}
+    <div class="table-status status-open">باز</div>
+    <div class="table-timer" data-timer data-opened-epoch="{{ t.opened_epoch }}"
+         data-server-now="{{ now_epoch }}">۰۰:۰۰:۰۰</div>
+    <div class="table-since">ورود: {{ t.session.opened_at|jtime }}</div>
+    {% else %}
+    <div class="table-status status-free">خالی</div>
+    <div class="table-hint">کلیک = باز شدن تخت</div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='js/tables.js') }}"></script>{% endblock %}

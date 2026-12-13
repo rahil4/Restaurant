@@ -52,7 +52,7 @@ class FunctionalTests(unittest.TestCase):
 
     # ۲ #
     def test_home_shows_seeded_menu(self):
-        html = self.client.get("/").data.decode("utf-8")
+        html = self.client.get("/order").data.decode("utf-8")
         for name in ("چلوکباب نگین‌دار", "خوراک بناب", "چلو وزیری", "خوراک جوجه کباب مخصوص"):
             self.assertIn(name, html)
         self.assertIn("۸۵۰٬۰۰۰", html)
@@ -220,7 +220,7 @@ class FunctionalTests(unittest.TestCase):
     def test_menu_add_edit_toggle(self):
         r = self.client.post("/menu", data={"name": "کباب کوبیده", "price": "۲۵۰٬۰۰۰", "category": "کباب"})
         self.assertEqual(r.status_code, 302)
-        html = self.client.get("/").data.decode("utf-8")
+        html = self.client.get("/order").data.decode("utf-8")
         self.assertIn("کباب کوبیده", html)
 
         conn = self._db()
@@ -237,7 +237,7 @@ class FunctionalTests(unittest.TestCase):
 
         r = self.client.post(f"/menu/{fid}/toggle", data={"next": "/menu"})
         self.assertEqual(r.status_code, 302)
-        html = self.client.get("/").data.decode("utf-8")
+        html = self.client.get("/order").data.decode("utf-8")
         self.assertNotIn("کباب کوبیده مخصوص", html)
 
     # ۱۸ #
@@ -400,6 +400,125 @@ class FunctionalTests(unittest.TestCase):
         self.assertEqual(r.status_code, 404)
         r = self.client.get("/orders/9999/edit")
         self.assertEqual(r.status_code, 404)
+
+    # -- سالن و تخت‌ها --------------------------------------------------- #
+    def test_home_shows_24_tables(self):
+        html = self.client.get("/").data.decode("utf-8")
+        self.assertEqual(html.count("data-table-card"), 24)
+        self.assertIn("وضعیت تخت‌ها", html)
+
+    def test_open_table_records_time_and_starts_timer(self):
+        r = self.client.post("/tables/3/open")
+        self.assertEqual(r.status_code, 302)
+        conn = self._db()
+        s = conn.execute("SELECT * FROM table_sessions WHERE table_no = 3").fetchone()
+        count = conn.execute("SELECT COUNT(*) AS c FROM table_sessions").fetchone()["c"]
+        conn.close()
+        self.assertIsNone(s["closed_at"])
+        self.assertEqual(count, 1)
+        # باز کردن دوباره → جلسهٔ جدید ساخته نشود
+        self.client.post("/tables/3/open")
+        conn = self._db()
+        count = conn.execute("SELECT COUNT(*) AS c FROM table_sessions").fetchone()["c"]
+        conn.close()
+        self.assertEqual(count, 1)
+        html = self.client.get("/tables/3").data.decode("utf-8")
+        self.assertIn("سفارش جدید", html)
+        self.assertIn("data-timer", html)
+
+    def test_table_order_settle_and_new_order_cycle(self):
+        self.client.post("/tables/5/open")
+        conn = self._db()
+        sid = conn.execute("SELECT id FROM table_sessions WHERE table_no = 5").fetchone()["id"]
+        conn.close()
+        # سفارش اول برای تخت
+        r = self._create_order(items=[{"food_id": 1, "qty": 1}], session_id=sid)
+        self.assertEqual(r.status_code, 201)
+        self.assertIn("/tables/5", r.get_json()["table_url"])
+        conn = self._db()
+        o = conn.execute("SELECT * FROM orders WHERE order_no = 1001").fetchone()
+        conn.close()
+        self.assertEqual(o["session_id"], sid)
+        self.assertIsNone(o["settled_at"])
+        # تسویهٔ فاکتور اول
+        r = self.client.post("/orders/1001/settle", data={"next": "/tables/5"})
+        self.assertEqual(r.status_code, 302)
+        conn = self._db()
+        o = conn.execute("SELECT * FROM orders WHERE order_no = 1001").fetchone()
+        conn.close()
+        self.assertIsNotNone(o["settled_at"])
+        # سفارش جدید دوباره روی همان تخت
+        r = self._create_order(items=[{"food_id": 2, "qty": 1}], session_id=sid)
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.get_json()["order_no"], 1002)
+
+    def test_order_requires_open_session(self):
+        conn = self._db()
+        cur = conn.execute(
+            "INSERT INTO table_sessions (table_no, opened_at, closed_at)"
+            " VALUES (7, '2024-12-11 10:00:00', '2024-12-11 11:00:00')")
+        sid = cur.lastrowid
+        conn.commit()
+        conn.close()
+        r = self._create_order(session_id=sid)
+        self.assertEqual(r.status_code, 400)
+        r = self._create_order(session_id=99999)
+        self.assertEqual(r.status_code, 400)
+
+    def test_close_table_requires_all_settled(self):
+        self.client.post("/tables/2/open")
+        conn = self._db()
+        sid = conn.execute("SELECT id FROM table_sessions WHERE table_no = 2").fetchone()["id"]
+        conn.close()
+        self._create_order(session_id=sid)
+        # تا تسویهٔ کامل، تخت بسته نمی‌شود
+        r = self.client.post("/tables/2/close")
+        self.assertEqual(r.status_code, 302)
+        conn = self._db()
+        s = conn.execute("SELECT * FROM table_sessions WHERE id = ?", (sid,)).fetchone()
+        conn.close()
+        self.assertIsNone(s["closed_at"])
+        # تسویه → بستن تخت → آزاد شدن
+        self.client.post("/orders/1001/settle", data={"next": "/tables/2"})
+        self.client.post("/tables/2/close")
+        conn = self._db()
+        s = conn.execute("SELECT * FROM table_sessions WHERE id = ?", (sid,)).fetchone()
+        conn.close()
+        self.assertIsNotNone(s["closed_at"])
+        html = self.client.get("/tables/2").data.decode("utf-8")
+        self.assertIn("خالی", html)
+
+    def test_close_empty_table(self):
+        self.client.post("/tables/9/open")
+        r = self.client.post("/tables/9/close")
+        self.assertEqual(r.status_code, 302)
+        conn = self._db()
+        s = conn.execute("SELECT * FROM table_sessions WHERE table_no = 9").fetchone()
+        conn.close()
+        self.assertIsNotNone(s["closed_at"])
+
+    def test_settled_order_not_editable(self):
+        self._create_order()
+        self.client.post("/orders/1001/settle", data={"next": "/"})
+        r = self.client.post("/orders/1001/edit", json={
+            "items": [{"food_id": 1, "qty": 2}], "discount": 0, "customer_name": ""})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("تسویه", r.get_json()["error"])
+        r = self.client.get("/orders/1001/edit")
+        self.assertEqual(r.status_code, 302)
+
+    def test_table_page_totals(self):
+        self.client.post("/tables/4/open")
+        conn = self._db()
+        sid = conn.execute("SELECT id FROM table_sessions WHERE table_no = 4").fetchone()["id"]
+        conn.close()
+        self._create_order(items=[{"food_id": 1, "qty": 1}], session_id=sid)   # ۸۵۰٬۰۰۰
+        self._create_order(items=[{"food_id": 2, "qty": 1}], session_id=sid)   # ۶۵۰٬۰۰۰
+        self.client.post("/orders/1001/settle", data={"next": "/tables/4"})
+        html = self.client.get("/tables/4").data.decode("utf-8")
+        self.assertIn("۱٬۵۰۰٬۰۰۰", html)  # جمع کل تخت
+        self.assertIn("۸۵۰٬۰۰۰", html)     # تسویه‌شده
+        self.assertIn("۶۵۰٬۰۰۰", html)     # تسویه‌نشده
 
 
 if __name__ == "__main__":

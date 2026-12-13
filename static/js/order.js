@@ -179,6 +179,8 @@
     };
     var pickedId = $('customer-name').dataset.customerId;
     if (pickedId) payload.customer_id = parseInt(pickedId, 10);
+    var sessEl = $('session-id');
+    if (sessEl && sessEl.value) payload.session_id = parseInt(sessEl.value, 10);
 
     submitting = true;
     var btn = $('submit-order');
@@ -194,7 +196,7 @@
       .then(function (res) {
         if (res.data.ok) {
           resetForm();
-          window.location.href = res.data.invoice_url;
+          window.location.href = res.data.table_url || res.data.invoice_url;
         } else {
           K.toast(res.data.error || 'خطا در ثبت سفارش.', 'err');
         }
