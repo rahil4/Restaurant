@@ -42,6 +42,7 @@ CATEGORY_MAX = 40
 PAGE_SIZE = 20
 MAX_CONTENT_LENGTH = 256 * 1024
 FIRST_ORDER_NO = 1001
+TABLE_COUNT = 24  # تعداد تخت‌های سالن
 
 PHONE_RE = re.compile(r"^\+?[0-9]{8,15}$")
 TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
@@ -165,6 +166,11 @@ def utc_now_str() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
 
+def ts_epoch(ts: str) -> int:
+    """تبدیل مهر زمانی UTC به ثانیهٔ epoch (برای تایمرهای زنده)."""
+    return int(datetime.strptime(ts, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc).timestamp())
+
+
 def ts_to_local(ts: str):
     if not ts:
         return None
@@ -261,6 +267,21 @@ MIGRATIONS = [
     CREATE INDEX IF NOT EXISTS idx_items_order     ON order_items(order_id);
     CREATE INDEX IF NOT EXISTS idx_customers_skey  ON customers(skey);
     CREATE INDEX IF NOT EXISTS idx_foods_active    ON foods(is_active, sort_order);
+    """,
+    # نسخهٔ ۲: مدیریت سالن و تخت‌ها + تسویهٔ فاکتورها
+    """
+    CREATE TABLE IF NOT EXISTS table_sessions (
+        id        INTEGER PRIMARY KEY AUTOINCREMENT,
+        table_no  INTEGER NOT NULL CHECK (table_no BETWEEN 1 AND 24),
+        opened_at TEXT    NOT NULL,
+        closed_at TEXT
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_sessions_open
+        ON table_sessions(table_no) WHERE closed_at IS NULL;
+    CREATE INDEX IF NOT EXISTS idx_sessions_table ON table_sessions(table_no);
+    ALTER TABLE orders ADD COLUMN session_id INTEGER REFERENCES table_sessions(id) ON DELETE SET NULL;
+    ALTER TABLE orders ADD COLUMN settled_at TEXT;
+    CREATE INDEX IF NOT EXISTS idx_orders_session ON orders(session_id);
     """,
 ]
 
@@ -370,14 +391,137 @@ def safe_next(url: str, default: str = "/") -> str:
     return default
 
 
-# --- صفحهٔ اصلی و ثبت سفارش ------------------------------------------------ #
+def wants_json() -> bool:
+    """آیا درخواست از fetch (JS) آمده و پاسخ JSON می‌خواهد؟"""
+    return request.headers.get("X-Requested-With") == "fetch"
+
+
+# --- صفحهٔ اصلی: سالن و تخت‌ها ---------------------------------------------- #
 @bp.route("/")
 def index():
+    db = get_db()
+    now_epoch = int(datetime.now(timezone.utc).timestamp())
+    open_sessions = db.execute(
+        "SELECT * FROM table_sessions WHERE closed_at IS NULL"
+    ).fetchall()
+    by_table = {s["table_no"]: s for s in open_sessions}
+    tables = []
+    for n in range(1, TABLE_COUNT + 1):
+        s = by_table.get(n)
+        tables.append({"no": n, "session": s,
+                       "opened_epoch": ts_epoch(s["opened_at"]) if s else 0})
+    return render_template("tables.html", tables=tables,
+                           now_epoch=now_epoch, open_count=len(open_sessions))
+
+
+@bp.post("/tables/<int:table_no>/open")
+def table_open(table_no: int):
+    """باز کردن تخت: ثبت ساعت ورود مشتری و شروع تایمر."""
+    if not 1 <= table_no <= TABLE_COUNT:
+        abort(404)
+    db = get_db()
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        row = db.execute(
+            "SELECT id FROM table_sessions WHERE table_no = ? AND closed_at IS NULL",
+            (table_no,),
+        ).fetchone()
+        if row is None:
+            db.execute(
+                "INSERT INTO table_sessions (table_no, opened_at) VALUES (?, ?)",
+                (table_no, utc_now_str()),
+            )
+        db.execute("COMMIT")
+    except Exception:
+        db.execute("ROLLBACK")
+        raise
+    url = url_for("main.table_detail", table_no=table_no)
+    if wants_json():
+        return jsonify(ok=True, url=url)
+    return redirect(url)
+
+
+@bp.route("/tables/<int:table_no>")
+def table_detail(table_no: int):
+    """پنجرهٔ تخت: وضعیت، تایمر، سفارش‌ها و تسویه."""
+    if not 1 <= table_no <= TABLE_COUNT:
+        abort(404)
+    db = get_db()
+    session = db.execute(
+        "SELECT * FROM table_sessions WHERE table_no = ? AND closed_at IS NULL",
+        (table_no,),
+    ).fetchone()
+    orders = []
+    sums = {"count": 0, "total": 0, "settled": 0, "due": 0}
+    if session is not None:
+        orders = db.execute(
+            "SELECT * FROM orders WHERE session_id = ? ORDER BY id", (session["id"],)
+        ).fetchall()
+        for o in orders:
+            sums["count"] += 1
+            sums["total"] += o["total"]
+            if o["settled_at"]:
+                sums["settled"] += o["total"]
+            else:
+                sums["due"] += o["total"]
+    return render_template(
+        "table_detail.html",
+        table_no=table_no, session=session, orders=orders, sums=sums,
+        now_epoch=int(datetime.now(timezone.utc).timestamp()),
+        opened_epoch=ts_epoch(session["opened_at"]) if session else 0,
+    )
+
+
+@bp.post("/tables/<int:table_no>/close")
+def table_close(table_no: int):
+    """بستن تخت پس از تسویهٔ کامل — مشتری سالن را ترک می‌کند."""
+    if not 1 <= table_no <= TABLE_COUNT:
+        abort(404)
+    db = get_db()
+    session = db.execute(
+        "SELECT * FROM table_sessions WHERE table_no = ? AND closed_at IS NULL",
+        (table_no,),
+    ).fetchone()
+    if session is None:
+        flash("این تخت باز نیست.", "err")
+        return redirect(url_for("main.table_detail", table_no=table_no))
+    unsettled = db.execute(
+        "SELECT COUNT(*) AS c FROM orders WHERE session_id = ? AND settled_at IS NULL",
+        (session["id"],),
+    ).fetchone()["c"]
+    if unsettled:
+        flash("پیش از بستن تخت باید همهٔ فاکتورها تسویه شوند.", "err")
+    else:
+        db.execute(
+            "UPDATE table_sessions SET closed_at = ? WHERE id = ?",
+            (utc_now_str(), session["id"]),
+        )
+        db.commit()
+        flash("تخت بسته و آزاد شد.", "ok")
+    return redirect(url_for("main.table_detail", table_no=table_no))
+
+
+# --- ثبت سفارش ------------------------------------------------------------- #
+@bp.route("/order")
+def order_page():
     db = get_db()
     foods = db.execute(
         "SELECT * FROM foods WHERE is_active = 1 ORDER BY sort_order, id"
     ).fetchall()
-    return render_template("index.html", foods=foods)
+    session = None
+    raw = (request.args.get("session") or "").strip()
+    if raw:
+        try:
+            sid = parse_int(raw, 1, 10 ** 9, "تخت")
+        except ValueError:
+            sid = 0
+        session = db.execute(
+            "SELECT * FROM table_sessions WHERE id = ? AND closed_at IS NULL", (sid,)
+        ).fetchone()
+        if session is None:
+            flash("تخت باز نیست یا یافت نشد.", "err")
+            return redirect(url_for("main.index"))
+    return render_template("order.html", foods=foods, session=session)
 
 
 @bp.post("/api/orders")
@@ -391,6 +535,23 @@ def api_orders():
     token = str(data.get("token") or "").strip()
     if not TOKEN_RE.fullmatch(token):
         return jsonify(ok=False, error="توکن فرم نامعتبر است. صفحه را دوباره باز کنید."), 400
+
+    # سفارش مربوط به تخت (اختیاری)
+    session = None
+    session_id = data.get("session_id")
+    if session_id not in (None, "", 0, "0"):
+        try:
+            sid = parse_int(session_id, 1, 10 ** 9, "تخت")
+        except ValueError as e:
+            return jsonify(ok=False, error=str(e)), 400
+        session = db.execute(
+            "SELECT * FROM table_sessions WHERE id = ? AND closed_at IS NULL", (sid,)
+        ).fetchone()
+        if session is None:
+            return jsonify(ok=False, error="تخت باز نیست یا بسته شده است."), 400
+        session_id = session["id"]
+    else:
+        session_id = None
 
     db.execute("BEGIN IMMEDIATE")
     try:
@@ -479,10 +640,10 @@ def api_orders():
         order_no = row["m"] + 1
         cur = db.execute(
             "INSERT INTO orders (order_no, token, customer_id, customer_name, skey,"
-            " subtotal, discount, total, created_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " subtotal, discount, total, created_at, session_id)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (order_no, token, customer_id, customer_name, search_key(customer_name),
-             subtotal, discount, total, now),
+             subtotal, discount, total, now, session_id),
         )
         order_id = cur.lastrowid
         for food_id, name, unit_price, qty, line_total in lines:
@@ -499,8 +660,11 @@ def api_orders():
         db.execute("ROLLBACK")
         raise
 
-    return jsonify(ok=True, created=True, order_id=order_id, order_no=order_no,
-                   invoice_url=url_for("main.invoice", order_no=order_no)), 201
+    resp = {"ok": True, "created": True, "order_id": order_id, "order_no": order_no,
+            "invoice_url": url_for("main.invoice", order_no=order_no)}
+    if session is not None:
+        resp["table_url"] = url_for("main.table_detail", table_no=session["table_no"])
+    return jsonify(resp), 201
 
 
 @bp.get("/api/customers")
@@ -565,18 +729,20 @@ def orders_list():
     if q:
         aq = to_ascii_digits(q)
         if re.fullmatch(r"\d+", aq):
-            where = "WHERE order_no = ?"
+            where = "WHERE o.order_no = ?"
             params.append(int(aq))
         else:
-            where = "WHERE skey LIKE ?"
+            where = "WHERE o.skey LIKE ?"
             params.append(f"%{search_key(q)}%")
 
     db = get_db()
-    total = db.execute(f"SELECT COUNT(*) AS c FROM orders {where}", params).fetchone()["c"]
+    total = db.execute(f"SELECT COUNT(*) AS c FROM orders o {where}", params).fetchone()["c"]
     pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
     page = min(page, pages)
     rows = db.execute(
-        f"SELECT * FROM orders {where} ORDER BY id DESC LIMIT ? OFFSET ?",
+        f"SELECT o.*, s.table_no AS table_no FROM orders o"
+        f" LEFT JOIN table_sessions s ON s.id = o.session_id"
+        f" {where} ORDER BY o.id DESC LIMIT ? OFFSET ?",
         params + [PAGE_SIZE, (page - 1) * PAGE_SIZE],
     ).fetchall()
     return render_template("orders.html", rows=rows, q=q, page=page, pages=pages, total=total)
@@ -585,7 +751,12 @@ def orders_list():
 @bp.route("/orders/<int:order_no>/invoice")
 def invoice(order_no: int):
     db = get_db()
-    order = db.execute("SELECT * FROM orders WHERE order_no = ?", (order_no,)).fetchone()
+    order = db.execute(
+        "SELECT o.*, s.table_no AS table_no FROM orders o"
+        " LEFT JOIN table_sessions s ON s.id = o.session_id"
+        " WHERE o.order_no = ?",
+        (order_no,),
+    ).fetchone()
     if order is None:
         abort(404)
     items = db.execute(
@@ -601,6 +772,22 @@ def order_edit(order_no: int):
     order = db.execute("SELECT * FROM orders WHERE order_no = ?", (order_no,)).fetchone()
     if order is None:
         abort(404)
+
+    # فاکتور تسویه‌شده یا سفارش تخت بسته، قابل ویرایش نیست
+    blocked = None
+    if order["settled_at"]:
+        blocked = "فاکتور تسویه‌شده قابل ویرایش نیست."
+    elif order["session_id"]:
+        sess = db.execute(
+            "SELECT closed_at FROM table_sessions WHERE id = ?", (order["session_id"],)
+        ).fetchone()
+        if sess is not None and sess["closed_at"]:
+            blocked = "تخت بسته شده و این سفارش قابل ویرایش نیست."
+    if blocked:
+        if request.method == "POST":
+            return jsonify(ok=False, error=blocked), 400
+        flash(blocked, "err")
+        return redirect(url_for("main.invoice", order_no=order_no))
 
     if request.method == "GET":
         items = db.execute(
@@ -735,6 +922,39 @@ def order_edit(order_no: int):
 
     return jsonify(ok=True, order_no=order_no,
                    invoice_url=url_for("main.invoice", order_no=order_no))
+
+
+# --- تسویهٔ فاکتور ---------------------------------------------------------- #
+@bp.post("/orders/<int:order_no>/settle")
+def order_settle(order_no: int):
+    """دریافت وجه و تسویهٔ فاکتور."""
+    db = get_db()
+    order = db.execute("SELECT * FROM orders WHERE order_no = ?", (order_no,)).fetchone()
+    if order is None:
+        abort(404)
+    nxt = safe_next(request.form.get("next"), url_for("main.invoice", order_no=order_no))
+    if order["settled_at"]:
+        flash("این فاکتور قبلاً تسویه شده است.", "err")
+    else:
+        db.execute("UPDATE orders SET settled_at = ? WHERE id = ?", (utc_now_str(), order["id"]))
+        db.commit()
+        flash("مبلغ فاکتور دریافت و تسویه شد.", "ok")
+    return redirect(nxt)
+
+
+@bp.post("/orders/<int:order_no>/unsettle")
+def order_unsettle(order_no: int):
+    """لغو تسویه (برای اصلاح اشتباه)."""
+    db = get_db()
+    order = db.execute("SELECT * FROM orders WHERE order_no = ?", (order_no,)).fetchone()
+    if order is None:
+        abort(404)
+    nxt = safe_next(request.form.get("next"), url_for("main.invoice", order_no=order_no))
+    if order["settled_at"]:
+        db.execute("UPDATE orders SET settled_at = NULL WHERE id = ?", (order["id"],))
+        db.commit()
+        flash("تسویهٔ فاکتور لغو شد.", "ok")
+    return redirect(nxt)
 
 
 # --- مشتریان --------------------------------------------------------------- #

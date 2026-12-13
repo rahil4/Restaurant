@@ -6,7 +6,21 @@
 {% block content %}
 <div class="invoice-tools no-print">
   <button type="button" class="btn btn-primary" id="print-btn">چاپ فاکتور</button>
+  {% if order.settled_at %}
+  <form method="post" action="{{ url_for('main.order_unsettle', order_no=order.order_no) }}" class="inline-form">
+    <input type="hidden" name="next" value="{{ request.path }}">
+    <button type="submit" class="btn btn-warn">لغو تسویه</button>
+  </form>
+  {% else %}
+  <form method="post" action="{{ url_for('main.order_settle', order_no=order.order_no) }}" class="inline-form">
+    <input type="hidden" name="next" value="{{ request.path }}">
+    <button type="submit" class="btn btn-ok">دریافت وجه و تسویه</button>
+  </form>
+  {% endif %}
   <a class="btn btn-ghost" href="{{ url_for('main.order_edit', order_no=order.order_no) }}">ویرایش فاکتور</a>
+  {% if order.table_no %}
+  <a class="btn btn-ghost" href="{{ url_for('main.table_detail', table_no=order.table_no) }}">بازگشت به تخت {{ order.table_no|fa }}</a>
+  {% endif %}
   <div class="paper-toggle" role="group" aria-label="اندازهٔ کاغذ">
     <button type="button" class="btn paper-btn" data-paper="80">کاغذ ۸۰ میلی‌متر</button>
     <button type="button" class="btn paper-btn" data-paper="58">کاغذ ۵۸ میلی‌متر</button>
@@ -23,10 +37,16 @@
 
   <div class="r-meta">
     <div class="r-row"><span>شمارهٔ سفارش</span><b>{{ order.order_no|fa }}</b></div>
+    {% if order.table_no %}
+    <div class="r-row"><span>تخت</span><b>{{ order.table_no|fa }}</b></div>
+    {% endif %}
     <div class="r-row"><span>تاریخ</span><b>{{ order.created_at|jdate }}</b></div>
     <div class="r-row"><span>ساعت</span><b>{{ order.created_at|jtime }}</b></div>
     {% if order.customer_name %}
     <div class="r-row"><span>مشتری</span><b>{{ order.customer_name }}</b></div>
+    {% endif %}
+    {% if order.settled_at %}
+    <div class="r-row"><span>وضعیت</span><b>تسویه‌شده — {{ order.settled_at|jdate }} {{ order.settled_at|jtime }}</b></div>
     {% endif %}
   </div>
 

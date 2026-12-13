@@ -120,6 +120,24 @@ class DatabaseTests(unittest.TestCase):
         conn.close()
         self.assertIsNone(row["customer_id"])
 
+    # ۱۰ #
+    def test_one_open_session_per_table(self):
+        conn = self._conn()
+        conn.execute("INSERT INTO table_sessions (table_no, opened_at) VALUES (4, '2024-12-11 10:00:00')")
+        conn.commit()
+        with self.assertRaises(sqlite3.IntegrityError):
+            conn.execute("INSERT INTO table_sessions (table_no, opened_at) VALUES (4, '2024-12-11 11:00:00')")
+        # پس از بستن، باز کردن دوباره مجاز است
+        conn.execute("UPDATE table_sessions SET closed_at = '2024-12-11 12:00:00' WHERE table_no = 4")
+        conn.commit()
+        conn.execute("INSERT INTO table_sessions (table_no, opened_at) VALUES (4, '2024-12-11 13:00:00')")
+        conn.commit()
+        # ستون‌های تسویه و تخت در orders
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(orders)")}
+        conn.close()
+        self.assertIn("session_id", cols)
+        self.assertIn("settled_at", cols)
+
 
 if __name__ == "__main__":
     unittest.main()

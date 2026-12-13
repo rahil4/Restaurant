@@ -10,7 +10,7 @@
 <header class="topbar">
   <div class="brand"><span class="logo-dot" aria-hidden="true"></span> {{ RESTAURANT_NAME }}</div>
   <nav class="nav" id="nav">
-    <a href="{{ url_for('main.index') }}" class="{{ 'active' if active_nav == 'order' }}">ثبت سفارش</a>
+    <a href="{{ url_for('main.order_page') }}" class="{{ 'active' if active_nav == 'order' }}">ثبت سفارش</a>
     <a href="{{ url_for('main.orders_list') }}" class="{{ 'active' if active_nav == 'orders' }}">سوابق سفارش</a>
     <a href="{{ url_for('main.customers_page') }}" class="{{ 'active' if active_nav == 'customers' }}">مشتریان</a>
     <a href="{{ url_for('main.menu_page') }}" class="{{ 'active' if active_nav == 'menu' }}">منو</a>

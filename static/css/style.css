@@ -440,6 +440,82 @@ input:focus {
 .jcal td button.selected { background: var(--pomegranate); color: #fff; }
 .jcal td.empty span { color: transparent; }
 
+/* ===== سالن و تخت‌ها ===== */
+.hall-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px 22px;
+  flex-wrap: wrap;
+}
+.hall-summary .hall-open { color: var(--pomegranate); }
+
+.tables-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 10px;
+}
+
+.table-card {
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 12px 8px;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  transition: transform .06s ease, border-color .15s ease;
+}
+.table-card:hover { transform: translateY(-2px); }
+.table-card:focus-visible { outline: 3px solid var(--gold); }
+.table-card.free { border-color: #bcd8c4; background: #f2faf4; }
+.table-card.open {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, #fdf3df, var(--gold-soft));
+}
+
+.table-no { font-weight: 800; font-size: 16px; color: var(--pomegranate-dark); }
+.table-status { font-size: 13px; font-weight: 700; margin-top: 2px; }
+.status-free { color: var(--ok); }
+.status-open { color: var(--pomegranate); }
+.table-timer {
+  font-size: 17px;
+  font-weight: 800;
+  direction: ltr;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  margin-top: 2px;
+}
+.table-since, .table-hint { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+.session-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-right: 5px solid var(--gold);
+}
+
+.totals-box .r-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+}
+.totals-box .r-row.r-total {
+  border-top: 1px solid var(--ink);
+  padding-top: 7px;
+  margin-top: 5px;
+  font-weight: 800;
+  color: var(--pomegranate-dark);
+}
+.ok-text { color: var(--ok); }
+
+.badge-wait { background: #f6ecd7; color: #8a6116; }
+.badge-table { background: var(--gold-soft); color: var(--pomegranate-dark); }
+
+.free-panel { text-align: center; }
+.free-panel .btn { margin: 6px 0; }
+
 /* ===== toast ===== */
 .toasts {
   position: fixed;

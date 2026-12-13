@@ -16,7 +16,10 @@
   {% for o in rows %}
   <li class="row-item">
     <div class="row-main">
-      <div class="row-title">سفارش {{ o.order_no|fa }}</div>
+      <div class="row-title">سفارش {{ o.order_no|fa }}
+        {% if o.table_no %}<span class="badge badge-table">تخت {{ o.table_no|fa }}</span>{% endif %}
+        {% if o.settled_at %}<span class="badge badge-ok">تسویه‌شده</span>{% endif %}
+      </div>
       <div class="row-sub">{{ o.created_at|jlong }}{% if o.customer_name %} · {{ o.customer_name }}{% endif %}</div>
     </div>
     <div class="row-side">

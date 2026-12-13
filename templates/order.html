@@ -6,6 +6,16 @@
 {% block content %}
 <h1 class="page-title">ثبت سفارش جدید</h1>
 
+{% if session %}
+<div class="panel session-banner">
+  <b>سفارش برای تخت {{ session.table_no|fa }}</b>
+  <span class="hint">ورود مشتری: {{ session.opened_at|jlong }} — تا بسته‌شدن تخت، سفارش‌ها ادامه دارند.</span>
+</div>
+<input type="hidden" id="session-id" value="{{ session.id }}">
+{% else %}
+<input type="hidden" id="session-id" value="">
+{% endif %}
+
 <section class="panel">
   <h2 class="panel-title">منوی امروز</h2>
   <div class="food-list" id="food-list">
