@@ -28,6 +28,10 @@
     {% else %}
     <div class="table-status status-free">خالی</div>
     <div class="table-hint">کلیک = باز شدن تخت</div>
+    {% if t.last_session %}
+    <a class="table-final-link" data-table-final-link
+       href="{{ url_for('main.table_invoice', table_no=t.no, session_id=t.last_session.id) }}">فاکتور نهایی</a>
+    {% endif %}
     {% endif %}
   </div>
   {% endfor %}

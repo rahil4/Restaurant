@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% set active_nav = 'hall' %}
+{% block title %}فاکتور تجمیعی تخت {{ table_no|fa }} — {{ RESTAURANT_NAME }}{% endblock %}
+{% block body_class %}page-invoice{% endblock %}
+
+{% block content %}
+{% set table_invoice_url = url_for('main.table_invoice', table_no=table_no, session_id=session.id) %}
+<div class="invoice-tools no-print">
+  <button type="button" class="btn btn-primary" id="print-btn">چاپ فاکتور تجمیعی</button>
+
+  {% if sums.due_count > 0 %}
+  <form method="post" action="{{ url_for('main.table_settle', table_no=table_no) }}" class="inline-form">
+    <input type="hidden" name="session_id" value="{{ session.id }}">
+    <input type="hidden" name="next" value="{{ table_invoice_url }}">
+    <button type="submit" class="btn btn-ok">دریافت وجه و تسویهٔ همه</button>
+  </form>
+  {% endif %}
+
+  {% if not session.closed_at %}
+  <form method="post" action="{{ url_for('main.table_close', table_no=table_no) }}"
+        class="inline-form confirm-form" data-confirm="تخت {{ table_no|fa }} با فاکتور نهایی بسته شود؟">
+    <input type="hidden" name="session_id" value="{{ session.id }}">
+    {% if sums.due_count > 0 %}<input type="hidden" name="settle" value="1">{% endif %}
+    <button type="submit" class="btn btn-danger">
+      {% if sums.due_count > 0 %}تسویهٔ همه و بستن تخت{% elif sums.count > 0 %}بستن تخت و فاکتور نهایی{% else %}بستن تخت{% endif %}
+    </button>
+  </form>
+  {% endif %}
+
+  <a class="btn btn-ghost" href="{{ url_for('main.table_detail', table_no=table_no) }}">بازگشت به تخت {{ table_no|fa }}</a>
+  <div class="paper-toggle" role="group" aria-label="اندازهٔ کاغذ">
+    <button type="button" class="btn paper-btn" data-paper="80">کاغذ ۸۰ میلی‌متر</button>
+    <button type="button" class="btn paper-btn" data-paper="58">کاغذ ۵۸ میلی‌متر</button>
+  </div>
+</div>
+
+<div class="receipt paper-80" id="receipt">
+  <div class="r-head">
+    <div class="r-title">{{ RESTAURANT_NAME }}</div>
+    <div class="r-sub">فاکتور تجمیعی تخت {{ table_no|fa }}</div>
+  </div>
+
+  <div class="r-meta">
+    <div class="r-row"><span>تخت</span><b>{{ table_no|fa }}</b></div>
+    <div class="r-row"><span>تعداد سفارش‌ها</span><b>{{ sums.count|fa }}</b></div>
+    <div class="r-row"><span>تاریخ</span><b>{{ invoice_date|jdate }}</b></div>
+    <div class="r-row"><span>ساعت</span><b>{{ invoice_date|jtime }}</b></div>
+    {% if session.closed_at %}
+    <div class="r-row"><span>وضعیت</span><b>فاکتور نهایی بستن تخت</b></div>
+    {% else %}
+    <div class="r-row"><span>وضعیت</span><b>{% if sums.due_count > 0 %}در انتظار تسویه{% else %}تسویه‌شده{% endif %}</b></div>
+    {% endif %}
+  </div>
+
+  {% if orders %}
+    {% for o in orders %}
+    <section class="r-order">
+      <div class="r-row r-order-head">
+        <span>سفارش {{ o.order_no|fa }}</span>
+        <b>{{ o.total|money }} تومان</b>
+      </div>
+      <div class="r-order-meta">
+        {{ o.created_at|jdate }} {{ o.created_at|jtime }}
+        · {% if o.settled_at %}تسویه‌شده{% else %}در انتظار تسویه{% endif %}
+        {% if o.customer_name %} · {{ o.customer_name }}{% endif %}
+      </div>
+      <table class="r-items">
+        <thead>
+          <tr><th class="r-name">شرح</th><th>تعداد</th><th>قیمت</th><th>جمع</th></tr>
+        </thead>
+        <tbody>
+          {% for it in o['items'] %}
+          <tr>
+            <td class="r-name">{{ it.food_name }}</td>
+            <td>{{ it.qty|fa }}</td>
+            <td>{{ it.unit_price|money }}</td>
+            <td>{{ it.line_total|money }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if o.discount > 0 %}
+      <div class="r-row"><span>تخفیف این سفارش</span><b>{{ o.discount|money }}</b></div>
+      {% endif %}
+    </section>
+    {% endfor %}
+  {% else %}
+  <p class="empty">برای این نشست سفارشی ثبت نشده است.</p>
+  {% endif %}
+
+  <div class="r-sums">
+    <div class="r-row"><span>جمع اقلام</span><b>{{ sums.subtotal|money }}</b></div>
+    <div class="r-row"><span>جمع تخفیف‌ها</span><b>{{ sums.discount|money }}</b></div>
+    <div class="r-row"><span>جمع همهٔ سفارش‌ها</span><b>{{ sums.total|money }} تومان</b></div>
+    <div class="r-row"><span>تسویه‌شده ({{ sums.settled_count|fa }} سفارش)</span><b>{{ sums.settled|money }} تومان</b></div>
+    <div class="r-row r-total"><span>مبلغ دریافتنی اکنون</span><b>{{ sums.due|money }} تومان</b></div>
+  </div>
+
+  <div class="r-foot">از خرید شما سپاسگزاریم</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var receipt = document.getElementById('receipt');
+  var buttons = document.querySelectorAll('.paper-btn');
+  function setPaper(size) {
+    receipt.classList.remove('paper-80', 'paper-58');
+    receipt.classList.add('paper-' + size);
+    document.body.classList.toggle('paper-58', size === '58');
+    buttons.forEach(function (b) {
+      b.classList.toggle('btn-primary', b.dataset.paper === size);
+      b.classList.toggle('btn-ghost', b.dataset.paper !== size);
+    });
+    try { localStorage.setItem('khatoon-paper', size); } catch (e) {}
+  }
+  var saved = '80';
+  try { saved = localStorage.getItem('khatoon-paper') || '80'; } catch (e) {}
+  setPaper(saved === '58' ? '58' : '80');
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () { setPaper(b.dataset.paper); });
+  });
+  document.getElementById('print-btn').addEventListener('click', function () { window.print(); });
+})();
+</script>
+{% endblock %}

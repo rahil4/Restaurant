@@ -36,6 +36,10 @@
 
   /* ---------- کلیک روی کارت تخت ---------- */
   Array.prototype.forEach.call(document.querySelectorAll('[data-table-card]'), function (card) {
+    function fromControl(e) {
+      return e.target.closest && e.target.closest('a, button');
+    }
+
     function activate() {
       if (card.dataset.open === '1') {
         window.location.href = card.dataset.url;
@@ -57,8 +61,11 @@
         .catch(function () { K.toast('ارتباط با سرور برقرار نشد.', 'err'); });
     }
 
-    card.addEventListener('click', activate);
+    card.addEventListener('click', function (e) {
+      if (!fromControl(e)) activate();
+    });
     card.addEventListener('keydown', function (e) {
+      if (fromControl(e)) return;
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         activate();
