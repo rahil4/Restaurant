@@ -521,5 +521,113 @@ class FunctionalTests(unittest.TestCase):
         self.assertIn("۶۵۰٬۰۰۰", html)     # تسویه‌نشده
 
 
+    # -- فاکتور تجمیعی و تسویهٔ گروهی تخت ---------------------------------- #
+    def test_table_consolidated_invoice_and_batch_settle(self):
+        self.client.post("/tables/10/open")
+        conn = self._db()
+        sid = conn.execute("SELECT id FROM table_sessions WHERE table_no = 10").fetchone()["id"]
+        conn.close()
+        self._create_order(items=[{"food_id": 1, "qty": 1}], session_id=sid)  # ۸۵۰٬۰۰۰
+        self._create_order(items=[{"food_id": 2, "qty": 2}], session_id=sid)  # ۱٬۳۰۰٬۰۰۰
+        self._create_order(items=[{"food_id": 3, "qty": 1}], session_id=sid)  # ۸۰۰٬۰۰۰
+        self.client.post("/orders/1001/settle", data={"next": "/tables/10"})
+        conn = self._db()
+        first_settled_at = conn.execute(
+            "SELECT settled_at FROM orders WHERE order_no = 1001"
+        ).fetchone()["settled_at"]
+        conn.close()
+
+        r = self.client.get(f"/tables/10/invoice?session_id={sid}")
+        self.assertEqual(r.status_code, 200)
+        html = r.data.decode("utf-8")
+        for text in ("فاکتور تجمیعی", "۱۰۰۱", "۱۰۰۲", "۱۰۰۳",
+                     "۲٬۹۵۰٬۰۰۰", "۲٬۱۰۰٬۰۰۰", "۸۵۰٬۰۰۰"):
+            self.assertIn(text, html)
+
+        # تسویهٔ گروهی، فقط دو سفارش باقی‌مانده را به‌روز می‌کند.
+        r = self.client.post("/tables/10/settle", data={"session_id": sid})
+        self.assertEqual(r.status_code, 302)
+        conn = self._db()
+        rows = conn.execute("SELECT * FROM orders ORDER BY order_no").fetchall()
+        conn.close()
+        self.assertTrue(all(row["settled_at"] for row in rows))
+        self.assertEqual(rows[0]["settled_at"], first_settled_at)
+
+        # تکرار درخواست امن و idempotent است و تسویهٔ قبلی تکرار نمی‌شود.
+        r = self.client.post("/tables/10/settle", json={"session_id": sid})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.get_json()["settled_count"], 0)
+        self.assertEqual(r.get_json()["already_settled_count"], 3)
+
+    def test_close_with_settle_shows_final_invoice_with_previous_settled_order(self):
+        self.client.post("/tables/11/open")
+        conn = self._db()
+        sid = conn.execute("SELECT id FROM table_sessions WHERE table_no = 11").fetchone()["id"]
+        conn.close()
+        self._create_order(items=[{"food_id": 1, "qty": 1}], session_id=sid)
+        self._create_order(items=[{"food_id": 2, "qty": 1}], session_id=sid)
+        self.client.post("/orders/1001/settle", data={"next": "/tables/11"})
+
+        # یک کلیک: تسویهٔ همه + بستن تخت + هدایت به فاکتور نهایی
+        r = self.client.post("/tables/11/close", data={"session_id": sid, "settle": "1"})
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("/tables/11/invoice", r.headers["Location"])
+        conn = self._db()
+        session = conn.execute("SELECT * FROM table_sessions WHERE id = ?", (sid,)).fetchone()
+        rows = conn.execute("SELECT * FROM orders ORDER BY order_no").fetchall()
+        conn.close()
+        self.assertIsNotNone(session["closed_at"])
+        self.assertTrue(all(row["settled_at"] for row in rows))
+
+        html = self.client.get(r.headers["Location"]).data.decode("utf-8")
+        self.assertIn("فاکتور نهایی بستن تخت", html)
+        self.assertIn("۱۰۰۱", html)  # سفارش تسویه‌شدهٔ قبلی نیز لحاظ شده است
+        self.assertIn("۱۰۰۲", html)
+        self.assertIn("۱٬۵۰۰٬۰۰۰", html)
+        html = self.client.get("/tables/11").data.decode("utf-8")
+        self.assertIn("فاکتور نهایی تخت", html)
+        html = self.client.get("/").data.decode("utf-8")
+        self.assertIn("فاکتور نهایی", html)
+        self.assertIn("/tables/11/invoice?session_id=", html)
+
+    def test_table_batch_settle_is_scoped_to_requested_session(self):
+        self.client.post("/tables/12/open")
+        self.client.post("/tables/13/open")
+        conn = self._db()
+        sid12 = conn.execute("SELECT id FROM table_sessions WHERE table_no = 12").fetchone()["id"]
+        sid13 = conn.execute("SELECT id FROM table_sessions WHERE table_no = 13").fetchone()["id"]
+        conn.close()
+        self._create_order(session_id=sid12)
+        self._create_order(session_id=sid13)
+
+        r = self.client.post("/tables/12/settle", json={"session_id": sid12})
+        self.assertEqual(r.status_code, 200)
+        conn = self._db()
+        settled12 = conn.execute("SELECT settled_at FROM orders WHERE session_id = ?", (sid12,)).fetchone()["settled_at"]
+        settled13 = conn.execute("SELECT settled_at FROM orders WHERE session_id = ?", (sid13,)).fetchone()["settled_at"]
+        conn.close()
+        self.assertIsNotNone(settled12)
+        self.assertIsNone(settled13)
+        # شناسهٔ نشست نباید از یک تخت به تخت دیگر قابل استفاده باشد.
+        self.assertEqual(self.client.get(f"/tables/12/invoice?session_id={sid13}").status_code, 404)
+
+
+    def test_zero_total_unsettled_order_can_be_batch_settled(self):
+        self.client.post("/tables/14/open")
+        conn = self._db()
+        sid = conn.execute("SELECT id FROM table_sessions WHERE table_no = 14").fetchone()["id"]
+        conn.close()
+        self._create_order(items=[{"food_id": 1, "qty": 1}], discount=850000, session_id=sid)
+        html = self.client.get("/tables/14").data.decode("utf-8")
+        self.assertIn("تسویهٔ همهٔ سفارش‌ها", html)
+        r = self.client.post("/tables/14/settle", json={"session_id": sid})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.get_json()["settled_count"], 1)
+        conn = self._db()
+        settled_at = conn.execute("SELECT settled_at FROM orders WHERE order_no = 1001").fetchone()["settled_at"]
+        conn.close()
+        self.assertIsNotNone(settled_at)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -18,14 +18,25 @@
   </div>
   <div class="row-actions">
     <a class="btn btn-primary" href="{{ url_for('main.order_page') }}?session={{ session.id }}">سفارش جدید</a>
+    {% if orders %}
+    <a class="btn btn-ghost" href="{{ url_for('main.table_invoice', table_no=table_no, session_id=session.id) }}">فاکتور تجمیعی تخت</a>
+    {% endif %}
+    {% if sums.due_count > 0 %}
+    <form method="post" action="{{ url_for('main.table_settle', table_no=table_no) }}" class="inline-form">
+      <input type="hidden" name="session_id" value="{{ session.id }}">
+      <input type="hidden" name="next" value="{{ url_for('main.table_invoice', table_no=table_no, session_id=session.id) }}">
+      <button type="submit" class="btn btn-ok">تسویهٔ همهٔ سفارش‌ها</button>
+    </form>
+    {% endif %}
     <form method="post" action="{{ url_for('main.table_close', table_no=table_no) }}"
           class="inline-form confirm-form" data-confirm="تخت {{ table_no|fa }} بسته و آزاد شود؟">
+      <input type="hidden" name="session_id" value="{{ session.id }}">
       <button type="submit" class="btn btn-danger">بستن تخت</button>
     </form>
     <a class="btn btn-ghost" href="{{ url_for('main.index') }}">بازگشت به سالن</a>
   </div>
-  {% if sums.due > 0 %}
-  <p class="hint">برای بستن تخت، ابتدا همهٔ فاکتورها را تسویه کنید.</p>
+  {% if sums.due_count > 0 %}
+  <p class="hint">برای بستن تخت، همهٔ سفارش‌ها را یک‌جا تسویه کنید یا تسویه‌های تکی را انجام دهید.</p>
   {% endif %}
 </section>
 
@@ -75,6 +86,9 @@
 {% else %}
 <section class="panel free-panel">
   <p class="empty">این تخت خالی است.</p>
+  {% if last_session %}
+  <a class="btn btn-ghost btn-big" href="{{ url_for('main.table_invoice', table_no=table_no, session_id=last_session.id) }}">فاکتور نهایی تخت</a>
+  {% endif %}
   <form method="post" action="{{ url_for('main.table_open', table_no=table_no) }}">
     <button type="submit" class="btn btn-primary btn-big">باز کردن تخت (ورود مشتری)</button>
   </form>

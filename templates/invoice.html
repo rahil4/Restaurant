@@ -20,6 +20,9 @@
   <a class="btn btn-ghost" href="{{ url_for('main.order_edit', order_no=order.order_no) }}">ویرایش فاکتور</a>
   {% if order.table_no %}
   <a class="btn btn-ghost" href="{{ url_for('main.table_detail', table_no=order.table_no) }}">بازگشت به تخت {{ order.table_no|fa }}</a>
+  {% if order.session_id %}
+  <a class="btn btn-ghost" href="{{ url_for('main.table_invoice', table_no=order.table_no, session_id=order.session_id) }}">فاکتور تجمیعی تخت</a>
+  {% endif %}
   {% endif %}
   <div class="paper-toggle" role="group" aria-label="اندازهٔ کاغذ">
     <button type="button" class="btn paper-btn" data-paper="80">کاغذ ۸۰ میلی‌متر</button>

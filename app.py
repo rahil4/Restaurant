@@ -396,6 +396,69 @@ def wants_json() -> bool:
     return request.headers.get("X-Requested-With") == "fetch"
 
 
+def _session_from_request(db, table_no, raw_session=None):
+    """نشست درخواستی را از پارامتر جلسهٔ تخت پیدا می‌کند.
+
+    اگر جلسه مشخص نشده باشد، نشست باز ترجیح داده می‌شود و در غیر این صورت
+    آخرین نشست همان تخت (برای دیدن فاکتور نهایی بسته‌شده) انتخاب می‌شود.
+    """
+    if raw_session is None:
+        raw_session = request.values.get("session_id") or request.values.get("session")
+    if raw_session not in (None, "", 0, "0"):
+        try:
+            sid = parse_int(raw_session, 1, 10 ** 9, "نشست تخت")
+        except ValueError:
+            abort(400)
+        session = db.execute(
+            "SELECT * FROM table_sessions WHERE id = ? AND table_no = ?",
+            (sid, table_no),
+        ).fetchone()
+    else:
+        session = db.execute(
+            "SELECT * FROM table_sessions WHERE table_no = ?"
+            " ORDER BY (closed_at IS NULL) DESC, id DESC LIMIT 1",
+            (table_no,),
+        ).fetchone()
+    if session is None:
+        abort(404)
+    return session
+
+
+def _table_invoice_data(db, session):
+    """همهٔ سفارش‌های یک نشست تخت + اقلام و جمع‌های فاکتور تجمیعی.
+
+    سفارش‌های تسویه‌شده عمداً فیلتر نمی‌شوند؛ آن‌ها نیز در فاکتور نهایی
+    تخت لحاظ می‌شوند. مبالغ تسویه‌شده جداگانه نگهداری می‌شود تا دوباره
+    دریافت نشوند.
+    """
+    rows = db.execute(
+        "SELECT * FROM orders WHERE session_id = ? ORDER BY id", (session["id"],)
+    ).fetchall()
+    orders = []
+    sums = {
+        "count": 0, "subtotal": 0, "discount": 0, "total": 0,
+        "settled": 0, "due": 0, "settled_count": 0, "due_count": 0,
+    }
+    for row in rows:
+        items = db.execute(
+            "SELECT * FROM order_items WHERE order_id = ? ORDER BY id", (row["id"],)
+        ).fetchall()
+        order = dict(row)
+        order["items"] = items
+        orders.append(order)
+        sums["count"] += 1
+        sums["subtotal"] += row["subtotal"]
+        sums["discount"] += row["discount"]
+        sums["total"] += row["total"]
+        if row["settled_at"]:
+            sums["settled"] += row["total"]
+            sums["settled_count"] += 1
+        else:
+            sums["due"] += row["total"]
+            sums["due_count"] += 1
+    return orders, sums
+
+
 # --- صفحهٔ اصلی: سالن و تخت‌ها ---------------------------------------------- #
 @bp.route("/")
 def index():
@@ -405,10 +468,17 @@ def index():
         "SELECT * FROM table_sessions WHERE closed_at IS NULL"
     ).fetchall()
     by_table = {s["table_no"]: s for s in open_sessions}
+    closed_sessions = db.execute(
+        "SELECT * FROM table_sessions WHERE closed_at IS NOT NULL ORDER BY id DESC"
+    ).fetchall()
+    last_closed_by_table = {}
+    for s in closed_sessions:
+        last_closed_by_table.setdefault(s["table_no"], s)
     tables = []
     for n in range(1, TABLE_COUNT + 1):
         s = by_table.get(n)
         tables.append({"no": n, "session": s,
+                       "last_session": last_closed_by_table.get(n),
                        "opened_epoch": ts_epoch(s["opened_at"]) if s else 0})
     return render_template("tables.html", tables=tables,
                            now_epoch=now_epoch, open_count=len(open_sessions))
@@ -452,7 +522,11 @@ def table_detail(table_no: int):
         (table_no,),
     ).fetchone()
     orders = []
-    sums = {"count": 0, "total": 0, "settled": 0, "due": 0}
+    sums = {
+        "count": 0, "total": 0, "settled": 0, "due": 0,
+        "settled_count": 0, "due_count": 0,
+    }
+    last_session = None
     if session is not None:
         orders = db.execute(
             "SELECT * FROM orders WHERE session_id = ? ORDER BY id", (session["id"],)
@@ -462,11 +536,20 @@ def table_detail(table_no: int):
             sums["total"] += o["total"]
             if o["settled_at"]:
                 sums["settled"] += o["total"]
+                sums["settled_count"] += 1
             else:
                 sums["due"] += o["total"]
+                sums["due_count"] += 1
+    else:
+        # پس از بستن تخت، لینک فاکتور نهایی آن نشست همچنان در دسترس باشد.
+        last_session = db.execute(
+            "SELECT * FROM table_sessions WHERE table_no = ? ORDER BY id DESC LIMIT 1",
+            (table_no,),
+        ).fetchone()
     return render_template(
         "table_detail.html",
         table_no=table_no, session=session, orders=orders, sums=sums,
+        last_session=last_session,
         now_epoch=int(datetime.now(timezone.utc).timestamp()),
         opened_epoch=ts_epoch(session["opened_at"]) if session else 0,
     )
@@ -474,31 +557,165 @@ def table_detail(table_no: int):
 
 @bp.post("/tables/<int:table_no>/close")
 def table_close(table_no: int):
-    """بستن تخت پس از تسویهٔ کامل — مشتری سالن را ترک می‌کند."""
+    """بستن تخت و در صورت وجود سفارش، نمایش فاکتور نهایی تجمیعی."""
     if not 1 <= table_no <= TABLE_COUNT:
         abort(404)
     db = get_db()
+    detail_url = url_for("main.table_detail", table_no=table_no)
     session = db.execute(
         "SELECT * FROM table_sessions WHERE table_no = ? AND closed_at IS NULL",
         (table_no,),
     ).fetchone()
     if session is None:
         flash("این تخت باز نیست.", "err")
-        return redirect(url_for("main.table_detail", table_no=table_no))
-    unsettled = db.execute(
-        "SELECT COUNT(*) AS c FROM orders WHERE session_id = ? AND settled_at IS NULL",
-        (session["id"],),
-    ).fetchone()["c"]
-    if unsettled:
-        flash("پیش از بستن تخت باید همهٔ فاکتورها تسویه شوند.", "err")
-    else:
-        db.execute(
-            "UPDATE table_sessions SET closed_at = ? WHERE id = ?",
-            (utc_now_str(), session["id"]),
+        return redirect(detail_url)
+
+    # اگر نشست از صفحهٔ قدیمی ارسال شده باشد، نباید نشست جدیدِ همان تخت بسته شود.
+    raw_session = request.form.get("session_id") or request.args.get("session_id")
+    if raw_session not in (None, "", 0, "0"):
+        try:
+            requested_sid = parse_int(raw_session, 1, 10 ** 9, "نشست تخت")
+        except ValueError:
+            abort(400)
+        if requested_sid != session["id"]:
+            flash("نشست تخت با صفحه هم‌خوانی ندارد.", "err")
+            return redirect(detail_url)
+    session_id = session["id"]
+    invoice_url = url_for("main.table_invoice", table_no=table_no, session_id=session_id)
+
+    # با settle=1 می‌توان همهٔ سفارش‌ها را در همان تراکنش تسویه و تخت را بست.
+    # درخواست عادی بستن تخت همچنان فقط زمانی مجاز است که همه تسویه شده باشند.
+    settle_all = request.form.get("settle") == "1"
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        current = db.execute(
+            "SELECT * FROM table_sessions WHERE id = ? AND table_no = ?",
+            (session_id, table_no),
+        ).fetchone()
+        if current is None or current["closed_at"]:
+            db.execute("ROLLBACK")
+            flash("این تخت قبلاً بسته شده است.", "err")
+            return redirect(invoice_url)
+
+        now = utc_now_str()
+        if settle_all:
+            db.execute(
+                "UPDATE orders SET settled_at = ?"
+                " WHERE session_id = ? AND settled_at IS NULL",
+                (now, session_id),
+            )
+        unsettled = db.execute(
+            "SELECT COUNT(*) AS c FROM orders"
+            " WHERE session_id = ? AND settled_at IS NULL",
+            (session_id,),
+        ).fetchone()["c"]
+        order_count = db.execute(
+            "SELECT COUNT(*) AS c FROM orders WHERE session_id = ?", (session_id,)
+        ).fetchone()["c"]
+        if unsettled:
+            db.execute("ROLLBACK")
+            flash("پیش از بستن تخت باید همهٔ سفارش‌ها تسویه شوند.", "err")
+        else:
+            db.execute(
+                "UPDATE table_sessions SET closed_at = ? WHERE id = ?",
+                (now, session_id),
+            )
+            db.execute("COMMIT")
+            if settle_all and order_count:
+                flash("همهٔ سفارش‌ها تسویه و تخت بسته شد. فاکتور نهایی آماده است.", "ok")
+            elif order_count:
+                flash("تخت بسته و آزاد شد. فاکتور نهایی آماده است.", "ok")
+            else:
+                flash("تخت بسته و آزاد شد.", "ok")
+            if order_count:
+                return redirect(invoice_url)
+    except Exception:
+        if db.in_transaction:
+            db.execute("ROLLBACK")
+        raise
+    return redirect(detail_url)
+
+
+@bp.route("/tables/<int:table_no>/invoice")
+def table_invoice(table_no: int):
+    """فاکتور چاپی تجمیعی همهٔ سفارش‌های یک نشست تخت."""
+    if not 1 <= table_no <= TABLE_COUNT:
+        abort(404)
+    db = get_db()
+    session = _session_from_request(db, table_no)
+    orders, sums = _table_invoice_data(db, session)
+    invoice_date = session["closed_at"] or (
+        orders[-1]["created_at"] if orders else session["opened_at"]
+    )
+    return render_template(
+        "table_invoice.html",
+        table_no=table_no, session=session, orders=orders, sums=sums,
+        invoice_date=invoice_date,
+    )
+
+
+@bp.post("/tables/<int:table_no>/settle")
+def table_settle(table_no: int):
+    """تسویهٔ اتمیک همهٔ سفارش‌های تسویه‌نشدهٔ یک نشست تخت."""
+    if not 1 <= table_no <= TABLE_COUNT:
+        abort(404)
+    json_data = request.get_json(silent=True) if request.is_json else {}
+    if not isinstance(json_data, dict):
+        json_data = {}
+    raw_session = (
+        json_data.get("session_id") or request.values.get("session_id")
+        or request.values.get("session")
+    )
+    db = get_db()
+    session = _session_from_request(db, table_no, raw_session)
+    session_id = session["id"]
+    invoice_url = url_for("main.table_invoice", table_no=table_no, session_id=session_id)
+    table_url = url_for("main.table_detail", table_no=table_no)
+    raw_next = request.form.get("next")
+    if raw_next is None and isinstance(json_data.get("next"), str):
+        raw_next = json_data.get("next")
+    nxt = safe_next(raw_next, invoice_url)
+
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        current = db.execute(
+            "SELECT id FROM table_sessions WHERE id = ? AND table_no = ?",
+            (session_id, table_no),
+        ).fetchone()
+        if current is None:
+            db.execute("ROLLBACK")
+            abort(404)
+        now = utc_now_str()
+        cur = db.execute(
+            "UPDATE orders SET settled_at = ?"
+            " WHERE session_id = ? AND settled_at IS NULL",
+            (now, session_id),
         )
-        db.commit()
-        flash("تخت بسته و آزاد شد.", "ok")
-    return redirect(url_for("main.table_detail", table_no=table_no))
+        settled_count = cur.rowcount
+        total_count = db.execute(
+            "SELECT COUNT(*) AS c FROM orders WHERE session_id = ?", (session_id,)
+        ).fetchone()["c"]
+        already_settled_count = total_count - settled_count
+        db.execute("COMMIT")
+    except Exception:
+        if db.in_transaction:
+            db.execute("ROLLBACK")
+        raise
+
+    if settled_count:
+        flash(f"{fa_num(settled_count)} سفارش تسویه و مبلغ آنها دریافت شد.", "ok")
+    elif total_count:
+        flash("همهٔ سفارش‌های این تخت قبلاً تسویه شده‌اند.", "ok")
+    else:
+        flash("سفارشی برای تسویه وجود ندارد.", "ok")
+
+    if wants_json() or request.is_json:
+        return jsonify(
+            ok=True, session_id=session_id, settled_count=settled_count,
+            already_settled_count=already_settled_count,
+            invoice_url=invoice_url, table_url=table_url,
+        )
+    return redirect(nxt)
 
 
 # --- ثبت سفارش ------------------------------------------------------------- #
@@ -555,6 +772,15 @@ def api_orders():
 
     db.execute("BEGIN IMMEDIATE")
     try:
+        # تخت را درون همان تراکنش دوباره بررسی می‌کنیم تا هم‌زمان با بستن تخت،
+        # سفارشی به نشست بسته‌شده اضافه نشود.
+        if session_id is not None:
+            session = db.execute(
+                "SELECT * FROM table_sessions WHERE id = ? AND closed_at IS NULL",
+                (session_id,),
+            ).fetchone()
+            if session is None:
+                raise ValueError("تخت باز نیست یا بسته شده است.")
         existing = db.execute("SELECT * FROM orders WHERE token = ?", (token,)).fetchone()
         if existing:
             db.execute("COMMIT")
