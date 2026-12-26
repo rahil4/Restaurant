@@ -26,6 +26,8 @@ import jdatetime
 from flask import (Blueprint, Flask, Response, abort, current_app, flash, g,
                    jsonify, redirect, render_template, request, url_for)
 
+from accounting import bp as accounting_bp, init_accounting_db
+
 # --------------------------------------------------------------------------- #
 #  ثابت‌ها
 # --------------------------------------------------------------------------- #
@@ -1412,6 +1414,7 @@ def create_app(db_path=None) -> Flask:
         conn = sqlite3.connect(str(path))
         try:
             init_db(conn)
+            init_accounting_db(conn)
         finally:
             conn.close()
 
@@ -1438,6 +1441,7 @@ def create_app(db_path=None) -> Flask:
     env.globals["RESTAURANT_NAME"] = RESTAURANT_NAME
 
     app.register_blueprint(bp)
+    app.register_blueprint(accounting_bp)
     try:
         app.json.ensure_ascii = False
     except Exception:

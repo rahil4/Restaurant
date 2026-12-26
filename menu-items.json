@@ -1,0 +1,28 @@
+{
+  "restaurant": "رستوران سنتی خاتون",
+  "currency": "Toman",
+  "taxRate": 0.10,
+  "roundingTo": 1000,
+  "note": "قیمت‌ها به تومان و به‌صورت عدد صحیح هستند. مبلغ نهایی فاکتور پس از تخفیف و مالیات به نزدیک‌ترین ۱۰۰۰ تومان گرد می‌شود.",
+  "items": [
+    { "id": "chelow-vaziri",        "name": "چلوکباب وزیری",            "category": "چلوکباب‌ها (با برنج)",        "priceToman": 950000, "signature": true },
+    { "id": "chelow-negin-dar",     "name": "چلوکباب نگین‌دار",          "category": "چلوکباب‌ها (با برنج)",        "priceToman": 900000 },
+    { "id": "chelow-joojeh",        "name": "چلو جوجه کباب مخصوص",      "category": "چلوکباب‌ها (با برنج)",        "priceToman": 850000 },
+    { "id": "chelow-koobideh",      "name": "چلو کباب کوبیده مخصوص",    "category": "چلوکباب‌ها (با برنج)",        "priceToman": 800000 },
+    { "id": "chelow-bonab",         "name": "چلو کباب بناب",             "category": "چلوکباب‌ها (با برنج)",        "priceToman": 850000 },
+    { "id": "chelo-koreh",          "name": "چلوکره با برنج",            "category": "چلوکباب‌ها (با برنج)",        "priceToman": 200000 },
+    { "id": "khorak-vaziri",        "name": "خوراک وزیری",               "category": "خوراک کباب‌ها (بدون برنج)",   "priceToman": 750000 },
+    { "id": "khorak-negin-dar",     "name": "خوراک کباب نگین‌دار",       "category": "خوراک کباب‌ها (بدون برنج)",   "priceToman": 700000 },
+    { "id": "khorak-joojeh",        "name": "خوراک جوجه کباب مخصوص",    "category": "خوراک کباب‌ها (بدون برنج)",   "priceToman": 650000 },
+    { "id": "khorak-bonab",         "name": "خوراک کباب بناب",           "category": "خوراک کباب‌ها (بدون برنج)",   "priceToman": 650000 },
+    { "id": "khorak-koobideh",      "name": "خوراک کباب کوبیده",         "category": "خوراک کباب‌ها (بدون برنج)",   "priceToman": 600000 },
+    { "id": "koobideh-sikhi",       "name": "کوبیده سیخی",               "category": "خوراک کباب‌ها (بدون برنج)",   "priceToman": 300000 },
+    { "id": "tea",                  "name": "چای ایرانی",                "category": "نوشیدنی و چای",              "priceToman": 200000 },
+    { "id": "doogh",                "name": "دوغ",                       "category": "نوشیدنی و چای",              "priceToman": 100000 },
+    { "id": "soda-bottle",          "name": "نوشابه بطری",               "category": "نوشیدنی و چای",              "priceToman": 100000 },
+    { "id": "energy-drink",         "name": "انرژی‌زا",                  "category": "نوشیدنی و چای",              "priceToman": 200000 },
+    { "id": "mast-moosir",          "name": "ماست موسیر",                 "category": "کناری‌ها",                   "priceToman": 100000 },
+    { "id": "zeytoon",              "name": "زیتون",                     "category": "کناری‌ها",                   "priceToman": 100000 },
+    { "id": "hookah",               "name": "قلیان",                     "category": "قلیان",                      "priceToman": 600000 }
+  ]
+}

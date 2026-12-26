@@ -1,0 +1,64 @@
+{% extends "accounting/base.html" %}
+{% block content %}
+<section class="page active" id="page-theme">
+  <div class="card" style="margin-bottom:16px;">
+    <h3>تم اختصاصی حسابداری خاتون</h3>
+    <div class="c-sub">ساخته‌شده از روی هویت بصری برند خاتون برای استفاده در نرم‌افزار مالی رستوران. روی هر رنگ کلیک کنید تا کد آن کپی شود. حالت تیره را از دکمهٔ بالای صفحه امتحان کنید.</div>
+    <div class="swatch-grid">
+      <button type="button" class="swatch" data-hex="#6E1423"><div class="chip" style="background:#6E1423"></div><div class="si"><b>شرابی لاکی</b><span>#6E1423</span><small>رنگ اصلی • دکمه‌ها و لوگو</small></div></button>
+      <button type="button" class="swatch" data-hex="#4E0E19"><div class="chip" style="background:#4E0E19"></div><div class="si"><b>شرابی تیره</b><span>#4E0E19</span><small>پس‌زمینه منوی کناری</small></div></button>
+      <button type="button" class="swatch" data-hex="#C9A24B"><div class="chip" style="background:#C9A24B"></div><div class="si"><b>طلایی خاتون</b><span>#C9A24B</span><small>رنگ تاکیدی • آیتم فعال منو</small></div></button>
+      <button type="button" class="swatch" data-hex="#E2C275"><div class="chip" style="background:#E2C275"></div><div class="si"><b>طلایی روشن</b><span>#E2C275</span><small>حاشیه‌ها و جزئیات</small></div></button>
+      <button type="button" class="swatch" data-hex="#1F8A8A"><div class="chip" style="background:#1F8A8A"></div><div class="si"><b>فیروزه‌ای</b><span>#1F8A8A</span><small>رنگ کمکی • لینک و نمودار</small></div></button>
+      <button type="button" class="swatch" data-hex="#14594B"><div class="chip" style="background:#14594B"></div><div class="si"><b>زمردی</b><span>#14594B</span><small>وضعیت‌های موفق</small></div></button>
+      <button type="button" class="swatch" data-hex="#F4ECD8"><div class="chip" style="background:#F4ECD8;border-bottom:1px solid var(--kht-line)"></div><div class="si"><b>کرم عاجی</b><span>#F4ECD8</span><small>پس‌زمینه گرم برنامه</small></div></button>
+      <button type="button" class="swatch" data-hex="#33241A"><div class="chip" style="background:#33241A"></div><div class="si"><b>قهوه‌ای متن</b><span>#33241A</span><small>رنگ متن اصلی</small></div></button>
+    </div>
+  </div>
+
+  <div class="row2">
+    <div class="card">
+      <h3>دکمه‌ها و حالت‌ها</h3>
+      <div class="c-sub">سبک دکمه‌ها و برچسب‌های وضعیت در سراسر برنامه</div>
+      <div class="demo-row">
+        <button type="button" class="btn btn-primary" onclick="toast('دکمه اصلی (شرابی)')">ثبت فاکتور</button>
+        <button type="button" class="btn btn-gold" onclick="toast('دکمه طلایی')">دریافت پرداخت</button>
+        <button type="button" class="btn btn-turq" onclick="toast('دکمه فیروزه‌ای')">ثبت هزینه</button>
+        <button type="button" class="btn btn-outline" onclick="toast('دکمه خطی')">انصراف</button>
+        <button type="button" class="btn btn-danger-o" onclick="toast('دکمه حذف')">حذف</button>
+      </div>
+      <div class="demo-row">
+        <span class="badge paid">پرداخت‌شده</span><span class="badge unpaid">نسیه</span><span class="badge partial">پرداخت جزئی</span><span class="badge low">موجودی کم</span><span class="badge ok">مطلوب</span>
+      </div>
+      <div class="demo-row">
+        <input class="input" type="text" placeholder="ورودی متنی (مثلاً جستجو…)">
+        <select class="input"><option>نوع پرداخت: کارت بانکی</option><option>نقد</option><option>نسیه</option></select>
+      </div>
+    </div>
+    <div class="card type-demo">
+      <h3>تایپوگرافی</h3>
+      <div class="c-sub">عنوان‌ها لاله‌زار، متن و اعداد وزیرمتن</div>
+      <div class="t1">خاتون</div>
+      <p class="t2">رستوران سنتی خاتون — حسابداری و مدیریت مالی<br>فروش امروز: ۱۲٬۴۵۰٬۰۰۰ تومان</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>اطلاعات مجموعه</h3>
+    <div class="c-sub">این اطلاعات در سربرگ فاکتورها و گزارش‌ها چاپ می‌شود</div>
+    <div style="font-size:14px;line-height:2.2;">
+      <b>رستوران سنتی خاتون</b> — رباط‌کریم، خیابان مفتح<br>
+      ۱۵ سال مهمان‌نوازی اصیل<br>
+      تلفن: <bdi dir="ltr">021-56410052</bdi> &nbsp;•&nbsp; اینستاگرام: <bdi dir="ltr">@khatoon.1390</bdi>
+    </div>
+    <div class="company-qr">
+      <img src="{{ url_for('static', filename='accounting/instagram-qr.png') }}" alt="QR کد اینستاگرام خاتون">
+      <div class="qr-copy"><b>اینستاگرام خاتون</b><br><bdi dir="ltr">@khatoon.1390</bdi><br><span class="muted">برای مشاهدهٔ صفحه، QR کد را اسکن کنید.</span></div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;" class="no-print">
+      <button type="button" class="btn btn-primary btn-sm" onclick="toggleTheme()">تغییر حالت تیره / روشن</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="saveTheme()">ذخیره تنظیمات تم</button>
+    </div>
+  </div>
+</section>
+{% endblock %}

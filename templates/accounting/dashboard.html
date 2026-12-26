@@ -1,0 +1,91 @@
+{% extends "accounting/base.html" %}
+{% block content %}
+<section class="page active" id="page-dashboard">
+  <div class="kpi-grid">
+    <div class="card kpi">
+      <div class="top"><span class="label">فروش امروز</span><div class="ic ic-wine"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 19V6M4 19h16"/><path d="M7 15l4-5 3.5 3L18 8"/></svg></div></div>
+      <div class="value">{{ data.sales_today|money }} <small>تومان</small></div>
+      <div class="spark">{% for w in data.weekly %}<span style="height:{{ (w.height if w.height > 8 else 8) }}%"></span>{% endfor %}</div>
+      <span class="delta {{ 'up' if data.sales_delta >= 0 else 'down' }}" style="align-self:flex-start;">{{ '▲' if data.sales_delta >= 0 else '▼' }} {{ data.sales_delta|fa }}٪ نسبت به دیروز</span>
+    </div>
+    <div class="card kpi">
+      <div class="top"><span class="label">تعداد فاکتورهای امروز</span><div class="ic ic-turq"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="5" y="3" width="14" height="18" rx="2"/><line x1="8.5" y1="8" x2="15.5" y2="8"/><line x1="8.5" y1="12" x2="15.5" y2="12"/><line x1="8.5" y1="16" x2="13" y2="16"/></svg></div></div>
+      <div class="value">{{ data.invoice_count_today|fa }} <small>فاکتور</small></div>
+      <div class="spark">{% for w in data.weekly %}<span style="height:{{ (w.height if w.height > 8 else 8) }}%"></span>{% endfor %}</div>
+      <span class="delta {{ 'up' if data.invoice_count_delta >= 0 else 'down' }}" style="align-self:flex-start;">{{ '▲' if data.invoice_count_delta >= 0 else '▼' }} {{ data.invoice_count_delta|fa }}٪ نسبت به دیروز</span>
+    </div>
+    <div class="card kpi">
+      <div class="top"><span class="label">هزینه‌های امروز</span><div class="ic ic-gold"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/></svg></div></div>
+      <div class="value">{{ data.expenses_today|money }} <small>تومان</small></div>
+      <div class="spark">{% for w in data.weekly %}<span style="height:{{ (100 - w.height if 100 - w.height > 8 else 8) }}%"></span>{% endfor %}</div>
+      <span class="delta {{ 'up' if data.expense_delta <= 0 else 'down' }}" style="align-self:flex-start;">{{ '▼' if data.expense_delta <= 0 else '▲' }} {{ data.expense_delta|fa }}٪ {{ 'کاهش هزینه' if data.expense_delta <= 0 else 'افزایش هزینه' }}</span>
+    </div>
+    <div class="card kpi">
+      <div class="top"><span class="label">سود خالص این ماه</span><div class="ic ic-green"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="8.5"/><path d="M9 9.2h6M9 12h6M9.8 9.2c2.4 0 3.4 1.1 3.4 2.8s-1 2.8-3.4 2.8H9"/></svg></div></div>
+      <div class="value">{{ data.profit_month|money }} <small>تومان</small></div>
+      <div class="spark">{% for w in data.weekly %}<span style="height:{{ (w.height if w.height > 8 else 8) }}%"></span>{% endfor %}</div>
+      <span class="delta {{ 'up' if data.profit_delta >= 0 else 'down' }}" style="align-self:flex-start;">{{ '▲' if data.profit_delta >= 0 else '▼' }} {{ data.profit_delta|fa }}٪ نسبت به ماه قبل</span>
+    </div>
+  </div>
+  <div class="receivable-note">طلب از مشتریان (نسیه): <b>{{ data.receivables|money }} تومان</b></div>
+
+  <div class="row2">
+    <div class="card">
+      <div class="head-row"><div><h3>روند فروش هفته</h3><div class="c-sub">مبلغ فروش روزانه (میلیون تومان)</div></div><span class="badge ok">بهترین روز: {{ data.best_day }}</span></div>
+      <div class="bars">
+        {% for w in data.weekly %}<div class="bar-col"><span class="bv">{{ w.value }}</span><div class="bar {{ 'today' if loop.last else '' }}" style="height:{{ w.height }}%" title="{{ w.title }}"></div></div>{% endfor %}
+      </div>
+      <div class="bar-days">{% for w in data.weekly %}<span>{{ w.label }}</span>{% endfor %}</div>
+    </div>
+
+    <div class="card">
+      <div class="head-row"><div><h3>ترکیب هزینه‌ها</h3><div class="c-sub">این ماه</div></div></div>
+      <div class="donut-wrap">
+        <div class="donut" style="background:{{ data.donut_gradient }}"><div class="donut-c"><b>{{ data.cost_total_label }}</b><span>کل هزینه ماه</span></div></div>
+        <div class="legend">
+          {% for group in data.cost_groups %}<div class="li"><span class="sw" style="background:{{ group.color }}"></span>{{ group.label }}<span class="lv">{{ group.percent|fa }}٪</span></div>{% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row3">
+    <div class="card">
+      <div class="head-row"><h3>آخرین فاکتورها</h3><button type="button" class="btn btn-primary btn-sm" onclick="openModal('invoiceModal')">+ فاکتور جدید</button></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>شماره</th><th>مشتری / میز</th><th>اقلام</th><th>مبلغ</th><th>وضعیت</th></tr></thead>
+          <tbody>
+            {% for inv in data.latest_invoices %}
+            <tr>
+              <td>#{{ inv.number|fa }}</td>
+              <td>{{ inv.customer }}{% if inv.order_type and inv.order_type != inv.customer %} <span class="muted">· {{ inv.order_type }}</span>{% endif %}</td>
+              <td>{{ inv.items_text }}</td>
+              <td class="num">{{ inv.total|money }}</td>
+              <td><span class="badge {{ 'paid' if inv.status == 'پرداخت‌شده' else ('unpaid' if inv.status == 'نسیه' else 'partial') }}">{{ inv.status }}</span></td>
+            </tr>
+            {% else %}<tr><td colspan="5" class="empty">فاکتور امروز ثبت نشده است.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:16px;">
+      <div class="card">
+        <div class="head-row"><h3>پرفروش‌ترین اقلام امروز</h3></div>
+        <div class="rank">
+          {% for seller in data.sellers %}
+          <div class="r-row"><div class="r-top"><b>{{ seller.name }}</b><span>{{ seller.qty|fa }} عدد</span></div><div class="prog"><i style="width:{{ seller.percent }}%"></i></div></div>
+          {% else %}<p class="empty">داده‌ای برای نمایش نیست.</p>{% endfor %}
+        </div>
+      </div>
+      <div class="card">
+        <div class="head-row"><h3>هشدار موجودی انبار</h3><a class="btn btn-outline btn-sm" href="{{ url_for('accounting.inventory') }}">مشاهده انبار</a></div>
+        {% for item in data.inventory[:3] %}
+        <div class="alert-row"><span class="badge {{ item.status_css }}">{{ item.status_label }}</span><div class="a-info"><b>{{ item.name }}</b><span>موجودی: {{ item.stock|fa }} {{ item.unit }} — حداقل: {{ item.min_stock|fa }} {{ item.unit }}</span></div></div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

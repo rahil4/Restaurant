@@ -1,0 +1,32 @@
+{% extends "accounting/base.html" %}
+{% block content %}
+<section class="page active" id="page-reports">
+  <form class="search-bar no-print" method="get" action="{{ url_for('accounting.reports') }}" style="margin-bottom:14px;">
+    <input class="input" type="text" name="month" value="{{ data.year|fa }}/{{ data.month|fa }}" placeholder="ماه شمسی، مثلاً ۱۴۰۵/۱۰" aria-label="ماه گزارش">
+    <button type="submit" class="btn btn-outline btn-sm">نمایش گزارش</button>
+  </form>
+  {% if error %}<div class="form-error">{{ error }}</div>{% endif %}
+  <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);">
+    <div class="card kpi"><span class="label">فروش کل این ماه ({{ data.month_label }})</span><div class="value">{{ data.sales|money }} <small>تومان</small></div><span class="delta up" style="align-self:flex-start;">▲ {{ data.invoice_count|fa }} فاکتور</span></div>
+    <div class="card kpi"><span class="label">حاشیه سود ناخالص</span><div class="value">{{ data.margin|fa }}٪</div><span class="delta {{ 'up' if data.profit >= 0 else 'down' }}" style="align-self:flex-start;">{{ '▲' if data.profit >= 0 else '▼' }} سود {{ data.profit|money }} تومان</span></div>
+    <div class="card kpi"><span class="label">میانگین مبلغ هر فاکتور</span><div class="value">{{ data.average|money }} <small>تومان</small></div><span class="delta down" style="align-self:flex-start;">جمع هزینه‌ها: {{ data.expenses|money }} تومان</span></div>
+  </div>
+
+  <div class="card">
+    <div class="head-row">
+      <div><h3>فروش ماهانه</h3><div class="c-sub">مبلغ فروش به میلیون تومان — روی هر ستون نگه دارید تا مقدار دقیق را ببینید</div></div>
+      <div class="no-print" style="display:flex;gap:8px;"><a class="btn btn-outline btn-sm" href="{{ url_for('accounting.export_report_csv', month=data.year ~ '/' ~ data.month) }}">دریافت Excel</a><button type="button" class="btn btn-turq btn-sm" onclick="window.print()">دریافت PDF</button></div>
+    </div>
+    <div class="bars" style="height:220px;">
+      {% for m in data.months %}<div class="bar-col"><span class="bv">{{ m.value }}</span><div class="bar {{ 'today' if loop.last else '' }}" style="height:{{ m.height }}%" title="{{ m.title }}"></div></div>{% endfor %}
+    </div>
+    <div class="bar-days">{% for m in data.months %}<span>{{ m.label }}</span>{% endfor %}</div>
+  </div>
+
+  <div class="report-summary">
+    <div class="stat"><div class="stat-label">جمع فروش</div><div class="stat-value">{{ data.sales|money }} تومان</div></div>
+    <div class="stat"><div class="stat-label">جمع هزینه‌ها</div><div class="stat-value">{{ data.expenses|money }} تومان</div></div>
+    <div class="stat"><div class="stat-label">سود / زیان</div><div class="stat-value">{{ data.profit|money }} تومان</div></div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,53 @@
+/* ============================================================
+   تم حسابداری رستوران سنتی خاتون — توکن‌های طراحی (Theme Tokens)
+   استفاده: این فایل را در پروژه وب/اپلیکیشن مالی خود import کنید.
+   همه رنگ‌ها و فونت‌های برند خاتون از اینجا مصرف می‌شوند.
+   ============================================================ */
+
+:root{
+  /* --- رنگ‌های اصلی برند --- */
+  --kht-wine:#6E1423;        /* دکمه اصلی، لوگو، سربرگ */
+  --kht-wine-deep:#4E0E19;   /* منوی کناری و حالت hover */
+  --kht-gold:#C9A24B;        /* رنگ تاکیدی، آیتم فعال منو */
+  --kht-gold-soft:#E2C275;   /* حاشیه‌ها و جزئیات طلایی */
+  --kht-turq:#1F8A8A;        /* رنگ کمکی، لینک و نمودار دوم */
+  --kht-turq-deep:#146B6B;
+  --kht-cream:#F4ECD8;       /* پس‌زمینه گرم */
+  --kht-emerald:#14594B;     /* موفقیت / دریافت */
+
+  /* --- رنگ‌های معنایی رابط (حالت روشن) --- */
+  --kht-bg:#F8F2E6;
+  --kht-card:#FFFFFF;
+  --kht-card-2:#FFFDF6;
+  --kht-ink:#33241A;         /* متن اصلی */
+  --kht-muted:#8A7860;       /* متن کم‌رنگ و راهنما */
+  --kht-line:#E7DCC3;        /* خطوط و حاشیه‌ها */
+  --kht-input:#FFFDF6;
+
+  /* --- وضعیت‌ها --- */
+  --kht-success:#178A5B;  --kht-success-bg:#E1F2E8;
+  --kht-warning:#B97909;  --kht-warning-bg:#FDF0D5;
+  --kht-danger:#B42318;   --kht-danger-bg:#FDE8E0;
+
+  /* --- فونت --- */
+  --kht-font-display:'Lalezar','Tahoma',sans-serif;   /* تیترها و لوگو */
+  --kht-font-body:'Vazirmatn','Tahoma',sans-serif;    /* متن، اعداد و فرم‌ها */
+
+  /* --- فرم و عمق --- */
+  --kht-radius:16px;
+  --kht-radius-sm:11px;
+  --kht-shadow:0 10px 30px rgba(78,14,25,.08);
+  --kht-shadow-lg:0 24px 60px rgba(0,0,0,.35);
+}
+
+/* حالت تیره: روی <html> کلاس dark بگذارید یا data-theme="dark" */
+:root.dark{
+  --kht-bg:#1C120E;
+  --kht-card:#2A1B14;
+  --kht-card-2:#332219;
+  --kht-ink:#F4ECD8;
+  --kht-muted:#C9B18C;
+  --kht-line:#4A3423;
+  --kht-input:#241611;
+  --kht-shadow:0 10px 30px rgba(0,0,0,.35);
+}
