@@ -26,7 +26,13 @@ import jdatetime
 from flask import (Blueprint, Flask, Response, abort, current_app, flash, g,
                    jsonify, redirect, render_template, request, url_for)
 
-from accounting import bp as accounting_bp, init_accounting_db
+from accounting import (
+    bp as accounting_bp,
+    init_accounting_db,
+    settle_orders_with_accounting,
+    current_today_label,
+)
+from management import bp as management_bp, init_management_db
 
 # --------------------------------------------------------------------------- #
 #  ثابت‌ها
@@ -285,6 +291,12 @@ MIGRATIONS = [
     ALTER TABLE orders ADD COLUMN settled_at TEXT;
     CREATE INDEX IF NOT EXISTS idx_orders_session ON orders(session_id);
     """,
+    # نسخهٔ ۳: ثبت کاربر صندوق مسئول سفارش (اختیاری برای سازگاری API قدیم)
+    """
+    ALTER TABLE orders ADD COLUMN cashier_user_id INTEGER;
+    ALTER TABLE orders ADD COLUMN cashier_name TEXT NOT NULL DEFAULT '';
+    CREATE INDEX IF NOT EXISTS idx_orders_cashier ON orders(cashier_user_id);
+    """,
 ]
 
 
@@ -398,6 +410,15 @@ def wants_json() -> bool:
     return request.headers.get("X-Requested-With") == "fetch"
 
 
+def _settlement_payment_method(data=None) -> str:
+    data = data or {}
+    raw = data.get("payment_method") or request.values.get("payment_method") or "نقد"
+    raw = str(raw).strip()
+    if raw not in ("نقد", "کارت بانکی"):
+        raise ValueError("روش پرداخت صندوق باید نقد یا کارت بانکی باشد.")
+    return raw
+
+
 def _session_from_request(db, table_no, raw_session=None):
     """نشست درخواستی را از پارامتر جلسهٔ تخت پیدا می‌کند.
 
@@ -461,9 +482,24 @@ def _table_invoice_data(db, session):
     return orders, sums
 
 
-# --- صفحهٔ اصلی: سالن و تخت‌ها ---------------------------------------------- #
+# --- صفحهٔ شروع و ورودی ماژول‌ها ------------------------------------------- #
 @bp.route("/")
 def index():
+    db = get_db()
+    open_count = db.execute(
+        "SELECT COUNT(*) FROM table_sessions WHERE closed_at IS NULL"
+    ).fetchone()[0]
+    pos_invoice_count = db.execute(
+        "SELECT COUNT(*) FROM accounting_invoices WHERE source_type = 'pos_order'"
+    ).fetchone()[0]
+    return render_template("home.html", open_count=open_count,
+                           pos_invoice_count=pos_invoice_count)
+
+
+# --- صندوق: سالن و تخت‌ها -------------------------------------------------- #
+@bp.route("/pos")
+@bp.route("/tables")
+def pos_index():
     db = get_db()
     now_epoch = int(datetime.now(timezone.utc).timestamp())
     open_sessions = db.execute(
@@ -601,10 +637,12 @@ def table_close(table_no: int):
 
         now = utc_now_str()
         if settle_all:
-            db.execute(
-                "UPDATE orders SET settled_at = ?"
-                " WHERE session_id = ? AND settled_at IS NULL",
-                (now, session_id),
+            order_ids = [row[0] for row in db.execute(
+                "SELECT id FROM orders WHERE session_id = ? AND settled_at IS NULL ORDER BY id",
+                (session_id,),
+            ).fetchall()]
+            settle_orders_with_accounting(
+                db, order_ids, now, _settlement_payment_method(request.form)
             )
         unsettled = db.execute(
             "SELECT COUNT(*) AS c FROM orders"
@@ -631,6 +669,10 @@ def table_close(table_no: int):
                 flash("تخت بسته و آزاد شد.", "ok")
             if order_count:
                 return redirect(invoice_url)
+    except ValueError as exc:
+        if db.in_transaction:
+            db.execute("ROLLBACK")
+        flash(str(exc), "err")
     except Exception:
         if db.in_transaction:
             db.execute("ROLLBACK")
@@ -688,17 +730,25 @@ def table_settle(table_no: int):
             db.execute("ROLLBACK")
             abort(404)
         now = utc_now_str()
-        cur = db.execute(
-            "UPDATE orders SET settled_at = ?"
-            " WHERE session_id = ? AND settled_at IS NULL",
-            (now, session_id),
+        order_ids = [row[0] for row in db.execute(
+            "SELECT id FROM orders WHERE session_id = ? AND settled_at IS NULL ORDER BY id",
+            (session_id,),
+        ).fetchall()]
+        settled_count = settle_orders_with_accounting(
+            db, order_ids, now, _settlement_payment_method(json_data)
         )
-        settled_count = cur.rowcount
         total_count = db.execute(
             "SELECT COUNT(*) AS c FROM orders WHERE session_id = ?", (session_id,)
         ).fetchone()["c"]
         already_settled_count = total_count - settled_count
         db.execute("COMMIT")
+    except ValueError as exc:
+        if db.in_transaction:
+            db.execute("ROLLBACK")
+        if wants_json() or request.is_json:
+            return jsonify(ok=False, error=str(exc)), 400
+        flash(str(exc), "err")
+        return redirect(nxt)
     except Exception:
         if db.in_transaction:
             db.execute("ROLLBACK")
@@ -739,8 +789,13 @@ def order_page():
         ).fetchone()
         if session is None:
             flash("تخت باز نیست یا یافت نشد.", "err")
-            return redirect(url_for("main.index"))
-    return render_template("order.html", foods=foods, session=session)
+            return redirect(url_for("main.pos_index"))
+    cashier_users = db.execute(
+        "SELECT id, full_name, username, role FROM management_users"
+        " WHERE is_active = 1 AND role IN ('کاربر صندوق', 'مدیر') ORDER BY full_name"
+    ).fetchall()
+    return render_template("order.html", foods=foods, session=session,
+                           cashier_users=cashier_users)
 
 
 @bp.post("/api/orders")
@@ -862,16 +917,31 @@ def api_orders():
             )
             customer_id = cur.lastrowid
 
-        # ۵) ثبت اتمیک سفارش
+        # ۵) کاربر صندوق اختیاری، برای ردگیری مسئول ثبت سفارش
+        cashier_user_id = None
+        cashier_name = ""
+        raw_cashier = data.get("cashier_user_id")
+        if raw_cashier not in (None, "", 0, "0"):
+            cashier_user_id = parse_int(raw_cashier, 1, 10 ** 9, "شناسهٔ کاربر صندوق")
+            cashier = db.execute(
+                "SELECT id, full_name FROM management_users"
+                " WHERE id = ? AND is_active = 1 AND role IN ('کاربر صندوق', 'مدیر')",
+                (cashier_user_id,),
+            ).fetchone()
+            if cashier is None:
+                raise ValueError("کاربر صندوق انتخاب‌شده فعال نیست یا نقش مجاز ندارد.")
+            cashier_name = cashier["full_name"]
+
+        # ۶) ثبت اتمیک سفارش
         now = utc_now_str()
         row = db.execute("SELECT COALESCE(MAX(order_no), ?) AS m FROM orders", (FIRST_ORDER_NO - 1,)).fetchone()
         order_no = row["m"] + 1
         cur = db.execute(
             "INSERT INTO orders (order_no, token, customer_id, customer_name, skey,"
-            " subtotal, discount, total, created_at, session_id)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " subtotal, discount, total, created_at, session_id, cashier_user_id, cashier_name)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (order_no, token, customer_id, customer_name, search_key(customer_name),
-             subtotal, discount, total, now, session_id),
+             subtotal, discount, total, now, session_id, cashier_user_id, cashier_name),
         )
         order_id = cur.lastrowid
         for food_id, name, unit_price, qty, line_total in lines:
@@ -1155,33 +1225,60 @@ def order_edit(order_no: int):
 # --- تسویهٔ فاکتور ---------------------------------------------------------- #
 @bp.post("/orders/<int:order_no>/settle")
 def order_settle(order_no: int):
-    """دریافت وجه و تسویهٔ فاکتور."""
+    """دریافت وجه، تسویه و ساخت فاکتور حسابداری در یک تراکنش."""
     db = get_db()
-    order = db.execute("SELECT * FROM orders WHERE order_no = ?", (order_no,)).fetchone()
-    if order is None:
-        abort(404)
     nxt = safe_next(request.form.get("next"), url_for("main.invoice", order_no=order_no))
-    if order["settled_at"]:
-        flash("این فاکتور قبلاً تسویه شده است.", "err")
-    else:
-        db.execute("UPDATE orders SET settled_at = ? WHERE id = ?", (utc_now_str(), order["id"]))
-        db.commit()
-        flash("مبلغ فاکتور دریافت و تسویه شد.", "ok")
+    json_data = request.get_json(silent=True) if request.is_json else {}
+    if not isinstance(json_data, dict):
+        json_data = {}
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        order = db.execute("SELECT * FROM orders WHERE order_no = ?", (order_no,)).fetchone()
+        if order is None:
+            abort(404)
+        if order["settled_at"]:
+            db.execute("ROLLBACK")
+            message = "این فاکتور قبلاً تسویه شده است."
+            if wants_json() or request.is_json:
+                return jsonify(ok=False, error=message), 400
+            flash(message, "err")
+            return redirect(nxt)
+        settle_orders_with_accounting(
+            db, [order["id"]], utc_now_str(), _settlement_payment_method(json_data)
+        )
+        db.execute("COMMIT")
+    except ValueError as exc:
+        if db.in_transaction:
+            db.execute("ROLLBACK")
+        if wants_json() or request.is_json:
+            return jsonify(ok=False, error=str(exc)), 400
+        flash(str(exc), "err")
+        return redirect(nxt)
+    except Exception:
+        if db.in_transaction:
+            db.execute("ROLLBACK")
+        raise
+
+    message = "مبلغ فاکتور دریافت، تسویه و به حسابداری منتقل شد."
+    flash(message, "ok")
+    if wants_json() or request.is_json:
+        return jsonify(ok=True, order_no=order_no, message=message,
+                       invoice_url=url_for("main.invoice", order_no=order_no))
     return redirect(nxt)
 
 
 @bp.post("/orders/<int:order_no>/unsettle")
 def order_unsettle(order_no: int):
-    """لغو تسویه (برای اصلاح اشتباه)."""
+    """فاکتور تسویه‌شده و فاکتور حسابداری مرتبط غیرقابل ویرایش‌اند."""
     db = get_db()
     order = db.execute("SELECT * FROM orders WHERE order_no = ?", (order_no,)).fetchone()
     if order is None:
         abort(404)
     nxt = safe_next(request.form.get("next"), url_for("main.invoice", order_no=order_no))
     if order["settled_at"]:
-        db.execute("UPDATE orders SET settled_at = NULL WHERE id = ?", (order["id"],))
-        db.commit()
-        flash("تسویهٔ فاکتور لغو شد.", "ok")
+        flash("سفارش تسویه‌شده و فاکتور حسابداری آن غیرقابل ویرایش است.", "err")
+    else:
+        flash("این سفارش هنوز تسویه نشده است.", "err")
     return redirect(nxt)
 
 
@@ -1415,6 +1512,7 @@ def create_app(db_path=None) -> Flask:
         try:
             init_db(conn)
             init_accounting_db(conn)
+            init_management_db(conn)
         finally:
             conn.close()
 
@@ -1439,9 +1537,11 @@ def create_app(db_path=None) -> Flask:
     env.filters["jtime"] = f_jtime
     env.filters["jlong"] = f_jlong
     env.globals["RESTAURANT_NAME"] = RESTAURANT_NAME
+    env.globals["current_today_label"] = current_today_label
 
     app.register_blueprint(bp)
     app.register_blueprint(accounting_bp)
+    app.register_blueprint(management_bp)
     try:
         app.json.ensure_ascii = False
     except Exception:

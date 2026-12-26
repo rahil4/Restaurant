@@ -56,6 +56,18 @@
 </section>
 
 <section class="panel">
+  <h2 class="panel-title">کاربر صندوق (اختیاری)</h2>
+  <div class="field">
+    <label for="cashier-user">مسئول ثبت این سفارش</label>
+    <select id="cashier-user" class="input">
+      <option value="">بدون تعیین کاربر</option>
+      {% for user in cashier_users %}<option value="{{ user.id }}">{{ user.full_name }} — {{ user.username }} ({{ user.role }})</option>{% endfor %}
+    </select>
+    <small class="hint">کاربران فعال با نقش «کاربر صندوق» یا «مدیر» در مدیریت ثبت شده‌اند.</small>
+  </div>
+</section>
+
+<section class="panel">
   <h2 class="panel-title">تخفیف</h2>
   <div class="field">
     <label for="discount">مبلغ تخفیف (تومان)</label>

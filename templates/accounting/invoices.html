@@ -4,7 +4,7 @@
   <div class="card">
     <div class="head-row">
       <div><h3>فاکتورهای فروش</h3><div class="c-sub">برای ثبت فاکتور جدید روی دکمه کلیک کنید؛ مبلغ و مالیات خودکار محاسبه می‌شود</div></div>
-      <button type="button" class="btn btn-primary" onclick="openModal('invoiceModal')">+ ثبت فاکتور جدید</button>
+      <div class="row-actions"><form method="post" action="{{ url_for('accounting.sync_pos_orders') }}"><button type="submit" class="btn btn-outline btn-sm">همگام‌سازی سفارش‌های صندوق</button></form><button type="button" class="btn btn-primary" onclick="openModal('invoiceModal')">+ ثبت فاکتور جدید</button></div>
     </div>
     {% if q %}<div class="hint" style="margin-bottom:10px;">نتایج جست‌وجوی «{{ q }}» — <a href="{{ url_for('accounting.invoices') }}">پاک‌کردن جست‌وجو</a></div>{% endif %}
     <div class="table-wrap">
@@ -14,10 +14,10 @@
           {% for inv in rows %}
           <tr>
             <td>#{{ inv.number|fa }}</td>
-            <td>{{ inv.customer }}{% if inv.order_type and inv.order_type != inv.customer %} <span class="muted">· {{ inv.order_type }}</span>{% endif %}</td>
+            <td>{{ inv.customer }}{% if inv.order_type and inv.order_type != inv.customer %} <span class="muted">· {{ inv.order_type }}</span>{% endif %}{% if inv.source_type == 'pos_order' %}<div class="muted">صندوق · سفارش {% if inv.source_order_no %}<a href="{{ url_for('main.invoice', order_no=inv.source_order_no) }}">#{{ inv.source_order_no|fa }}</a>{% endif %}</div>{% endif %}</td>
             <td>{{ inv.items_text }}</td>
             <td>{{ inv.created_at|jtime }}</td>
-            <td class="num">{{ inv.total|money }}</td>
+            <td class="num">{{ inv.total|money }}{% if inv.source_type == 'pos_order' and inv.pos_total is not none %}<div class="muted">مبلغ صندوق: {{ inv.pos_total|money }} تومان</div>{% endif %}</td>
             <td>{{ inv.payment_method }}</td>
             <td><span class="badge {{ 'paid' if inv.status == 'پرداخت‌شده' else ('unpaid' if inv.status == 'نسیه' else 'partial') }}">{{ inv.status }}</span></td>
           </tr>
@@ -27,7 +27,7 @@
         </tbody>
       </table>
     </div>
-    <div class="hint" style="margin-top:12px;">محاسبه: جمع اقلام ← تخفیف ← مالیات ۱۰٪ ← گرد کردن مبلغ نهایی به نزدیک‌ترین ۱٬۰۰۰ تومان</div>
+    <div class="hint" style="margin-top:12px;">محاسبه: جمع اقلام ← تخفیف ← مالیات ۱۰٪ ← گرد کردن مبلغ نهایی به نزدیک‌ترین ۱٬۰۰۰ تومان. در فاکتورهای صندوق، مبلغ دریافتی صندوق جداگانه برای تطبیق نگهداری می‌شود.</div>
   </div>
 </section>
 {% endblock %}

@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}{{ page_meta[0] if page_meta is defined else 'خاتون' }} — {{ RESTAURANT_NAME }}{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='accounting/accounting.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='accounting/extra.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='accounting/module.css') }}">
+{% block styles %}{% endblock %}
+<script>
+try { if (localStorage.getItem('khatoon-accounting-theme') === 'dark') document.documentElement.classList.add('dark'); } catch (e) {}
+</script>
+</head>
+<body class="module-body {% block body_class %}{% endblock %}">
+{% if section is not defined %}{% set section = 'accounting' %}{% endif %}
+{% if page is not defined %}{% set page = 'dashboard' %}{% endif %}
+{% if page_meta is not defined %}{% set page_meta = ['خاتون', 'سامانهٔ یکپارچهٔ رستوران سنتی خاتون'] %}{% endif %}
+{% if today_label is not defined %}{% set today_label = current_today_label() %}{% endif %}
+{% if q is not defined %}{% set q = '' %}{% endif %}
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <button type="button" class="icon-btn sidebar-close" id="sidebarClose" aria-label="بستن منو" title="بستن منو">×</button>
+    <div class="brand">
+      <svg viewBox="0 0 180 220" width="40" style="flex:0 0 auto;" aria-label="مُهر خاتون">
+        <rect x="8" y="8" width="164" height="204" rx="82" fill="none" stroke="#E2C275" stroke-width="8"/>
+        <rect x="24" y="24" width="132" height="172" rx="66" fill="none" stroke="#C9A24B" stroke-width="3" stroke-dasharray="5 7"/>
+        <text x="90" y="112" text-anchor="middle" font-family="Lalezar,Tahoma,sans-serif" font-size="56" fill="#E2C275">خاتون</text>
+        <path d="M90,128 C68,128 68,160 90,160 C106,160 106,143 94,141 C85,139 85,151 93,152" fill="none" stroke="#3FBFB2" stroke-width="11" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <div class="b-name">خاتون</div>
+        <div class="b-sub">{{ module_label|default('سامانهٔ یکپارچهٔ خاتون') }}</div>
+        <div class="b-slogan">۱۵ سال مهمان‌نوازی اصیل</div>
+      </div>
+    </div>
+
+    <nav aria-label="ناوبری اصلی">
+      <a class="nav-item {{ 'active' if section == 'home' }}" href="{{ url_for('main.index') }}" data-page="home">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M9 20v-6h6v6"/></svg>
+        <span class="nl">صفحهٔ شروع</span>
+      </a>
+      <a class="nav-item {{ 'active' if section == 'pos' }}" href="{{ url_for('main.pos_index') }}" data-page="pos">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9h10M7 13h6"/><circle cx="17" cy="15" r="1" fill="currentColor"/></svg>
+        <span class="nl">صندوق</span>
+      </a>
+      <a class="nav-item {{ 'active' if section == 'accounting' }}" href="{{ url_for('accounting.dashboard') }}" data-page="accounting">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+        <span class="nl">حسابداری</span>
+      </a>
+      <a class="nav-item {{ 'active' if section == 'management' }}" href="{{ url_for('management.dashboard') }}" data-page="management">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2"/><circle cx="17" cy="9" r="2"/><path d="M15 20v-2a5 5 0 0 1 6-4"/></svg>
+        <span class="nl">مدیریت</span>
+      </a>
+
+      {% if section == 'accounting' %}
+      <div class="nav-section-label">بخش حسابداری</div>
+      <a class="nav-item {{ 'active' if page == 'dashboard' }}" href="{{ url_for('accounting.dashboard') }}" data-page="dashboard"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg><span class="nl">داشبورد</span></a>
+      <a class="nav-item {{ 'active' if page == 'invoices' }}" href="{{ url_for('accounting.invoices') }}" data-page="invoices"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></svg><span class="nl">فاکتورها</span></a>
+      <a class="nav-item {{ 'active' if page == 'expenses' }}" href="{{ url_for('accounting.expenses') }}" data-page="expenses"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><circle cx="16.5" cy="14.5" r="1.3" fill="currentColor"/></svg><span class="nl">هزینه‌ها</span></a>
+      <a class="nav-item {{ 'active' if page == 'inventory' }}" href="{{ url_for('accounting.inventory') }}" data-page="inventory"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="8" width="17" height="12" rx="2"/><path d="M3.5 8l2.5-4h12l2.5 4M3.5 13h17"/></svg><span class="nl">انبار و موجودی</span></a>
+      <a class="nav-item {{ 'active' if page == 'reports' }}" href="{{ url_for('accounting.reports') }}" data-page="reports"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h16M6 11v9M11 6v14M16 14v6"/></svg><span class="nl">گزارش‌گیری</span></a>
+      <a class="nav-item {{ 'active' if page == 'theme' }}" href="{{ url_for('accounting.theme') }}" data-page="theme"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><circle cx="8.5" cy="9.5" r="1.1" fill="currentColor"/><circle cx="15" cy="9" r="1.1" fill="currentColor"/><circle cx="10" cy="15" r="1.1" fill="currentColor"/><circle cx="15.5" cy="14.5" r="1.1" fill="currentColor"/></svg><span class="nl">ظاهر و تم</span></a>
+      {% elif section == 'management' %}
+      <div class="nav-section-label">بخش مدیریت</div>
+      <a class="nav-item {{ 'active' if page == 'dashboard' }}" href="{{ url_for('management.dashboard') }}" data-page="dashboard"><span class="nl">داشبورد مدیریت</span></a>
+      <a class="nav-item {{ 'active' if page == 'users' }}" href="{{ url_for('management.users') }}" data-page="users"><span class="nl">کاربران برنامه</span></a>
+      <a class="nav-item {{ 'active' if page == 'staff' }}" href="{{ url_for('management.staff') }}" data-page="staff"><span class="nl">پرسنل</span></a>
+      <a class="nav-item {{ 'active' if page == 'attendance' }}" href="{{ url_for('management.attendance') }}" data-page="attendance"><span class="nl">حضور و غیاب</span></a>
+      <a class="nav-item {{ 'active' if page == 'payroll' }}" href="{{ url_for('management.payroll') }}" data-page="payroll"><span class="nl">پرداخت حقوق</span></a>
+      <a class="nav-item {{ 'active' if page == 'finance' }}" href="{{ url_for('management.finance') }}" data-page="finance"><span class="nl">امور مالی</span></a>
+      {% elif section == 'pos' %}
+      <div class="nav-section-label">بخش صندوق</div>
+      <a class="nav-item {{ 'active' if active_nav == 'hall' }}" href="{{ url_for('main.pos_index') }}"><span class="nl">سالن و تخت‌ها</span></a>
+      <a class="nav-item {{ 'active' if active_nav == 'order' }}" href="{{ url_for('main.order_page') }}"><span class="nl">ثبت سفارش</span></a>
+      <a class="nav-item {{ 'active' if active_nav == 'orders' }}" href="{{ url_for('main.orders_list') }}"><span class="nl">سوابق سفارش</span></a>
+      <a class="nav-item {{ 'active' if active_nav == 'customers' }}" href="{{ url_for('main.customers_page') }}"><span class="nl">مشتریان</span></a>
+      <a class="nav-item {{ 'active' if active_nav == 'menu' }}" href="{{ url_for('main.menu_page') }}"><span class="nl">منو</span></a>
+      <a class="nav-item {{ 'active' if active_nav == 'report' }}" href="{{ url_for('main.report') }}"><span class="nl">گزارش روزانه</span></a>
+      {% endif %}
+    </nav>
+
+    <div class="side-foot">
+      <div class="contact-mini">
+        <div>رباط‌کریم، خیابان مفتح</div>
+        <div>تلفن: <bdi dir="ltr">021-56410052</bdi></div>
+        <div>اینستاگرام: <bdi dir="ltr">@khatoon.1390</bdi></div>
+      </div>
+      <div class="user-row">
+        <div class="avatar">خ</div>
+        <div class="u-txt"><div class="u-name">{{ current_user_name|default('مدیر خاتون') }}</div><div class="u-role">{{ current_user_role|default('دسترسی یکپارچه') }}</div></div>
+        <a class="logout" href="{{ url_for('main.index') }}">خانه</a>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button type="button" class="icon-btn menu-toggle" id="menuToggle" title="منوی صفحات" aria-label="باز کردن منو"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <div><h1 id="pageTitle">{{ page_meta[0] }}</h1><p class="sub" id="pageSub">{{ page_meta[1] }}</p></div>
+      <div class="spacer"></div>
+      {% if section == 'accounting' %}
+      <form class="search" method="get" action="{{ url_for('accounting.invoices') }}" role="search"><input class="input" id="searchInput" name="q" value="{{ q }}" type="search" placeholder="جستجو در فاکتورها…" autocomplete="off"></form>
+      {% endif %}
+      <div class="date-chip">{{ today_label }}</div>
+      <button type="button" class="icon-btn" id="themeToggle" title="حالت تیره / روشن" aria-label="تغییر حالت تیره و روشن"><svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></svg><svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+      {% if section == 'accounting' %}<button type="button" class="icon-btn" id="notificationBtn" title="اعلان‌ها" aria-label="اعلان‌ها"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z"/><path d="M10 21h4"/></svg><span class="bell-dot"></span></button>{% endif %}
+      <div class="avatar top-avatar">خ</div>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    <div id="flash-data" hidden>{% for cat, msg in messages %}<span data-flash="{{ cat }}">{{ msg }}</span>{% endfor %}</div>
+    {% endwith %}
+    <main id="accountingContent">{% block content %}{% endblock %}</main>
+  </div>
+</div>
+
+{% if section == 'accounting' %}
+<!-- مودال ثبت فاکتور -->
+<div class="overlay" id="invoiceModal" role="dialog" aria-modal="true" aria-labelledby="invoiceModalTitle">
+  <div class="modal">
+    <h2 id="invoiceModalTitle">ثبت فاکتور جدید</h2><p class="m-sub">قلم را انتخاب کنید؛ مالیات و تخفیف خودکار محاسبه می‌شود</p>
+    <form id="invoiceForm" method="post" action="{{ url_for('accounting.create_invoice') }}">
+      <input type="hidden" name="items_json" id="invItemsJson" value="">
+      <div class="form-grid">
+        <div class="field"><label for="invCustomer">مشتری / میز</label><input class="input" id="invCustomer" name="customer" type="text" maxlength="80" value="مشتری حضوری" placeholder="مثلاً: میز ۳"></div>
+        <div class="field"><label for="invPay">نحوه پرداخت</label><select class="input" id="invPay" name="payment_method"><option>کارت بانکی</option><option>نقد</option><option>نسیه</option></select></div>
+        <div class="field"><label for="invItem">قلم منو</label><select class="input" id="invItem" name="invItem"></select></div>
+        <div class="field"><label for="invQty">تعداد</label><input class="input" id="invQty" name="qty" type="number" value="1" min="1" max="999"></div>
+      </div>
+      <button type="button" class="btn btn-turq btn-sm" id="addLineBtn" style="margin-bottom:12px;">+ افزودن به فاکتور</button>
+      <div id="invLines"><div class="empty-note">هنوز قلمی اضافه نشده است</div></div>
+      <div class="totals"><div class="t-row"><span>جمع اقلام</span><span id="tSub">۰ تومان</span></div><div class="t-row"><span>تخفیف (٪)</span><input class="input" id="invDiscount" name="discountPercent" type="number" value="0" min="0" max="100" step="any" style="width:80px;padding:4px 8px;text-align:center;" aria-label="درصد تخفیف"></div><div class="t-row"><span>مالیات (۱۰٪)</span><span id="tTax">۰ تومان</span></div><div class="t-row grand"><span>قابل پرداخت</span><span id="tGrand">۰ تومان</span></div></div>
+      <div class="modal-actions"><button type="submit" class="btn btn-primary" id="submitInvoice">ثبت فاکتور</button><button type="button" class="btn btn-outline" data-close-modal="invoiceModal">انصراف</button></div>
+    </form>
+  </div>
+</div>
+<!-- مودال ثبت هزینه -->
+<div class="overlay" id="expenseModal" role="dialog" aria-modal="true" aria-labelledby="expenseModalTitle">
+  <div class="modal" style="width:500px;"><h2 id="expenseModalTitle">ثبت هزینه جدید</h2><p class="m-sub">هزینهٔ رستوران را ثبت کنید</p>
+    <form id="expenseForm" method="post" action="{{ url_for('accounting.create_expense') }}"><div class="form-grid">
+      <div class="field"><label for="expDesc">شرح هزینه</label><input class="input" id="expDesc" name="title" type="text" maxlength="120" placeholder="مثلاً: خرید برنج"></div>
+      <div class="field"><label for="expCat">دسته</label><select class="input" id="expCat" name="category"><option>مواد اولیه</option><option>حقوق پرسنل</option><option>قبوض و انرژی</option><option>اجاره</option><option>تبلیغات</option><option>متفرقه</option></select></div>
+      <div class="field"><label for="expAmount">مبلغ (تومان)</label><input class="input" id="expAmount" name="amount" type="number" min="1" step="1" placeholder="مثلاً: 1500000"></div>
+      <div class="field"><label for="expPay">روش پرداخت</label><select class="input" id="expPay" name="payment_method"><option>نقد</option><option>کارت بانکی</option><option>پرداخت آنلاین</option></select></div>
+    </div><div class="modal-actions"><button type="submit" class="btn btn-turq" id="submitExpense">ثبت هزینه</button><button type="button" class="btn btn-outline" data-close-modal="expenseModal">انصراف</button></div></form>
+  </div>
+</div>
+{% endif %}
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<script>window.KHATOON_MENU = {{ menu_items|default([])|tojson }};</script>
+{% if section == 'accounting' %}
+<script src="{{ url_for('static', filename='accounting/app.js') }}"></script>
+{% else %}
+<script src="{{ url_for('static', filename='js/common.js') }}"></script>
+<script src="{{ url_for('static', filename='accounting/module.js') }}"></script>
+{% endif %}
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,107 @@
+/* پوسته و صفحات مشترک صندوق، حسابداری و مدیریت — همه از توکن‌های برند. */
+.nav-section-label {
+  color: #D9BE83;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  padding: 12px 13px 2px;
+  border-top: 1px solid rgba(226,194,117,.18);
+  margin-top: 5px;
+}
+.module-body { min-width: 0; }
+.sidebar-close { display: none; position: absolute; top: 14px; left: 14px; z-index: 2; width: 36px; height: 36px; font-size: 24px; line-height: 1; }
+.module-body .main { min-width: 0; }
+.module-body .top-avatar { flex: 0 0 auto; }
+.module-body .logout { text-decoration: none; }
+.module-body .logout:hover { text-decoration: none; }
+.module-body .row-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.module-body .form-card { margin-bottom: 18px; }
+.module-body .form-submit-field { display: flex; align-items: flex-end; }
+.module-body .form-submit-field .btn { width: 100%; min-height: 42px; }
+.module-body .edit-panel { position: relative; display: inline-block; }
+.module-body .edit-panel summary { list-style: none; cursor: pointer; }
+.module-body .edit-panel summary::-webkit-details-marker { display: none; }
+.module-body .edit-form {
+  position: absolute; left: 0; top: calc(100% + 8px); z-index: 35;
+  width: min(620px, 80vw); padding: 14px; border: 1.5px solid var(--kht-gold);
+  border-radius: 12px; background: var(--kht-card); box-shadow: var(--kht-shadow-lg);
+}
+.module-body .edit-form .form-grid { margin-bottom: 0; }
+.module-body .edit-form .btn { align-self: end; }
+.module-body .table-wrap { max-width: 100%; }
+.module-body .table-wrap td { overflow-wrap: anywhere; }
+.module-body .muted bdi { unicode-bidi: isolate; }
+
+/* صفحهٔ شروع */
+.home-page { max-width: 1180px; margin: 0 auto; }
+.home-hero {
+  display: flex; align-items: center; justify-content: space-between; gap: 22px;
+  padding: 26px; margin-bottom: 20px;
+  background: linear-gradient(135deg, var(--kht-card), var(--kht-card-2));
+  border-color: var(--kht-gold);
+}
+.home-hero h2 { font-size: 27px; color: var(--kht-wine); margin: 10px 0 7px; }
+:root.dark .home-hero h2 { color: var(--kht-gold-soft); }
+.home-hero p { color: var(--kht-muted); font-size: 13px; line-height: 2; max-width: 650px; }
+.home-hero-meta { display: flex; flex-direction: column; gap: 8px; flex: 0 0 auto; }
+.home-hero-meta span { background: var(--kht-card); border: 1px solid var(--kht-line); border-radius: 10px; padding: 8px 12px; color: var(--kht-turq-deep); font-size: 12px; white-space: nowrap; }
+:root.dark .home-hero-meta span { color: var(--kht-turq); }
+.module-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 20px; }
+.module-card {
+  display: flex; flex-direction: column; gap: 18px; min-height: 250px; padding: 22px;
+  color: var(--kht-ink); text-decoration: none; background: var(--kht-card);
+  border: 1.5px solid var(--kht-line); border-radius: 18px; box-shadow: var(--kht-shadow);
+  transition: transform .18s, border-color .18s, box-shadow .18s;
+}
+.module-card:hover { transform: translateY(-4px); border-color: var(--kht-gold); box-shadow: 0 16px 38px rgba(78,14,25,.14); text-decoration: none; }
+.module-card.module-pos { border-top: 4px solid var(--kht-turq); }
+.module-card.module-accounting { border-top: 4px solid var(--kht-gold); }
+.module-card.module-management { border-top: 4px solid var(--kht-wine); }
+.module-icon { width: 62px; height: 62px; border-radius: 17px; display: flex; align-items: center; justify-content: center; background: var(--kht-card-2); color: var(--kht-wine); }
+.module-pos .module-icon { color: var(--kht-turq-deep); }
+.module-accounting .module-icon { color: #96742A; }
+:root.dark .module-icon, :root.dark .module-pos .module-icon, :root.dark .module-accounting .module-icon { color: var(--kht-gold-soft); }
+.module-copy { display: flex; flex-direction: column; flex: 1; }
+.module-kicker { color: var(--kht-muted); font-size: 11px; }
+.module-copy h3 { font-size: 29px; color: var(--kht-wine); margin: 3px 0 8px; }
+:root.dark .module-copy h3 { color: var(--kht-gold-soft); }
+.module-copy p { color: var(--kht-muted); font-size: 13px; line-height: 2; flex: 1; }
+.module-link { color: var(--kht-turq-deep); font-size: 12.5px; font-weight: 800; margin-top: 12px; }
+:root.dark .module-link { color: var(--kht-turq); }
+.home-integration { padding: 20px; }
+.home-integration-flow { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; padding: 12px; color: var(--kht-muted); font-size: 13px; }
+.home-integration-flow span { background: var(--kht-card-2); border: 1px solid var(--kht-line); border-radius: 10px; padding: 9px 13px; }
+.home-integration-flow b { color: var(--kht-gold); font-size: 20px; }
+
+/* مدیریت */
+.management-quick-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+.quick-card { color: var(--kht-ink); text-decoration: none; padding: 16px; }
+.quick-card:hover { text-decoration: none; border-color: var(--kht-gold); }
+.quick-card h3 { color: var(--kht-wine); }
+:root.dark .quick-card h3 { color: var(--kht-gold-soft); }
+.quick-card p { color: var(--kht-muted); font-size: 12px; line-height: 1.9; min-height: 46px; }
+.integration-summary { margin-top: 18px; }
+.attendance-counts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; }
+.attendance-form .attendance-note { grid-column: span 2; }
+.form-card .search-bar { margin: 0; }
+.form-card .search-bar .input { width: 160px; }
+
+@media (max-width: 1180px) {
+  .module-grid { grid-template-columns: 1fr; }
+  .module-card { min-height: 0; }
+  .management-quick-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 900px) {
+  .sidebar-close { display: flex; }
+  .home-hero { align-items: flex-start; flex-direction: column; }
+  .home-hero-meta { flex-direction: row; flex-wrap: wrap; }
+  .module-body .edit-form { position: static; width: 100%; margin-top: 8px; box-shadow: none; }
+}
+@media (max-width: 520px) {
+  .home-hero { padding: 18px; }
+  .home-hero h2 { font-size: 23px; }
+  .management-quick-grid { grid-template-columns: 1fr; }
+  .home-integration-flow { align-items: stretch; flex-direction: column; }
+  .home-integration-flow b { transform: rotate(90deg); text-align: center; }
+  .attendance-form .attendance-note { grid-column: auto; }
+}

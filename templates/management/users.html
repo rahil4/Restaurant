@@ -1,0 +1,19 @@
+{% extends "management/base.html" %}
+{% block content %}
+<section class="page active">
+  <div class="card form-card">
+    <div class="head-row"><div><h3>ثبت کاربر جدید برنامه</h3><div class="c-sub">رمز عبور هش می‌شود و نقش کاربر صندوق قابل انتخاب است</div></div></div>
+    <form method="post" action="{{ url_for('management.create_user') }}" class="form-grid">
+      <div class="field"><label for="full_name">نام و نام خانوادگی</label><input class="input" id="full_name" name="full_name" required minlength="2" maxlength="80"></div>
+      <div class="field"><label for="username">نام کاربری</label><input class="input" id="username" name="username" required minlength="3" maxlength="40" dir="ltr" placeholder="cashier01"></div>
+      <div class="field"><label for="password">رمز عبور</label><input class="input" id="password" name="password" type="password" required minlength="8" maxlength="128" dir="ltr"></div>
+      <div class="field"><label for="role">نقش</label><select class="input" id="role" name="role">{% for role in roles %}<option>{{ role }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="phone">تلفن (اختیاری)</label><input class="input" id="phone" name="phone" type="tel" maxlength="16" dir="ltr"></div>
+      <div class="field form-submit-field"><button class="btn btn-primary" type="submit">ثبت کاربر</button></div>
+    </form>
+  </div>
+  <div class="card"><div class="head-row"><div><h3>کاربران ثبت‌شده</h3><div class="c-sub">غیرفعال‌کردن کاربر، سوابق را پاک نمی‌کند</div></div></div><div class="table-wrap"><table><thead><tr><th>کاربر</th><th>نام کاربری</th><th>نقش</th><th>تلفن</th><th>پرسنل مرتبط</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
+    {% for user in rows %}<tr><td><b>{{ user.full_name }}</b></td><td><bdi dir="ltr">{{ user.username }}</bdi></td><td>{{ user.role }}</td><td><bdi dir="ltr">{{ user.phone|fa if user.phone else '—' }}</bdi></td><td>{{ user.staff_count|fa }}</td><td><span class="badge {{ 'ok' if user.is_active else 'low' }}">{{ 'فعال' if user.is_active else 'غیرفعال' }}</span></td><td><div class="row-actions"><details class="edit-panel"><summary class="btn btn-outline btn-sm">ویرایش</summary><form method="post" action="{{ url_for('management.edit_user', user_id=user.id) }}" class="edit-form"><div class="form-grid"><div class="field"><label>نام</label><input class="input" name="full_name" value="{{ user.full_name }}" required></div><div class="field"><label>نقش</label><select class="input" name="role">{% for role in roles %}<option {{ 'selected' if role == user.role }}>{{ role }}</option>{% endfor %}</select></div><div class="field"><label>تلفن</label><input class="input" name="phone" value="{{ user.phone }}" dir="ltr"></div><div class="field"><label>وضعیت</label><select class="input" name="is_active"><option value="1" {{ 'selected' if user.is_active }}>فعال</option><option value="0" {{ 'selected' if not user.is_active }}>غیرفعال</option></select></div><div class="field"><label>رمز جدید (اختیاری)</label><input class="input" type="password" name="password" minlength="8" maxlength="128" dir="ltr"></div><button class="btn btn-primary btn-sm" type="submit">ذخیره</button></div></form></details><form method="post" action="{{ url_for('management.toggle_user', user_id=user.id) }}"><button class="btn btn-ghost btn-sm" type="submit">{{ 'غیرفعال' if user.is_active else 'فعال' }}</button></form></div></td></tr>{% else %}<tr><td colspan="7" class="empty">هنوز کاربری ثبت نشده است؛ فرم بالا را تکمیل کنید.</td></tr>{% endfor %}
+  </tbody></table></div></div>
+</section>
+{% endblock %}

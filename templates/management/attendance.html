@@ -1,0 +1,19 @@
+{% extends "management/base.html" %}
+{% block content %}
+<section class="page active">
+  <div class="card form-card"><div class="head-row"><div><h3>ثبت حضور و غیاب</h3><div class="c-sub">برای هر پرسنل و هر روز یک رکورد نگهداری می‌شود؛ ثبت مجدد همان روز آن را به‌روز می‌کند</div></div><form method="get" action="{{ url_for('management.attendance') }}" class="search-bar"><input class="input" type="text" name="date" value="{{ selected_date|fa }}" data-jalali data-today="{{ today|fa }}" aria-label="تاریخ حضور"><button class="btn btn-outline btn-sm" type="submit">نمایش روز</button></form></div>
+    {% if error %}<p class="form-error">{{ error }}</p>{% endif %}
+    <form method="post" action="{{ url_for('management.save_attendance') }}" class="form-grid attendance-form">
+      <input type="hidden" name="date" value="{{ selected_date }}">
+      <div class="field"><label for="attendance-staff">پرسنل</label><select class="input" id="attendance-staff" name="staff_id" required><option value="">انتخاب پرسنل…</option>{% for person in staff_rows %}<option value="{{ person.id }}">{{ person.full_name }} — {{ person.position }}{{ ' (غیرفعال)' if not person.is_active }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="attendance-status">وضعیت</label><select class="input" id="attendance-status" name="status">{% for status in statuses %}<option>{{ status }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="check-in">ساعت ورود</label><input class="input" id="check-in" name="check_in" type="time" dir="ltr"></div>
+      <div class="field"><label for="check-out">ساعت خروج</label><input class="input" id="check-out" name="check_out" type="time" dir="ltr"></div>
+      <div class="field attendance-note"><label for="attendance-note">توضیح (اختیاری)</label><input class="input" id="attendance-note" name="note" maxlength="500"></div>
+      <div class="field form-submit-field"><button class="btn btn-turq" type="submit">ثبت / به‌روزرسانی</button></div>
+    </form>
+  </div>
+  <div class="attendance-counts">{% for status in statuses %}<span class="badge {{ 'ok' if status == 'حاضر' else ('low' if status == 'غایب' else 'mid') }}">{{ status }}: {{ counts[status]|fa }}</span>{% endfor %}<span class="muted">تاریخ نمایش: {{ selected_date|fa }}</span></div>
+  <div class="card"><div class="head-row"><h3>رکوردهای {{ selected_date|fa }}</h3></div><div class="table-wrap"><table><thead><tr><th>پرسنل</th><th>سمت</th><th>وضعیت</th><th>ورود</th><th>خروج</th><th>توضیح</th></tr></thead><tbody>{% for row in rows %}<tr><td><b>{{ row.staff_name }}</b></td><td>{{ row.position }}</td><td><span class="badge {{ 'ok' if row.status == 'حاضر' else ('low' if row.status == 'غایب' else 'mid') }}">{{ row.status }}</span></td><td><bdi dir="ltr">{{ row.check_in|fa if row.check_in else '—' }}</bdi></td><td><bdi dir="ltr">{{ row.check_out|fa if row.check_out else '—' }}</bdi></td><td>{{ row.note }}</td></tr>{% else %}<tr><td colspan="6" class="empty">برای این روز رکوردی ثبت نشده است.</td></tr>{% endfor %}</tbody></table></div></div>
+</section>
+{% endblock %}
