@@ -1,0 +1,27 @@
+{% extends "accounting/base.html" %}
+{% block content %}
+<section class="page active" id="page-expenses">
+  <div class="card">
+    <div class="head-row">
+      <div><h3>هزینه‌های رستوران</h3><div class="c-sub">خرید مواد اولیه، قبوض، حقوق و سایر مخارج</div></div>
+      <button type="button" class="btn btn-turq" onclick="openModal('expenseModal')">+ ثبت هزینه</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>شرح</th><th>دسته</th><th>مبلغ (تومان)</th><th>تاریخ</th><th>روش پرداخت</th></tr></thead>
+        <tbody id="expenseRows">
+          {% for exp in rows %}
+          <tr>
+            <td>{{ exp.title }}{% if exp.note %}<div class="muted">{{ exp.note }}</div>{% endif %}</td>
+            <td>{{ exp.category }}</td>
+            <td class="num">{{ exp.amount|money }}</td>
+            <td>{{ exp.created_at|jdate }}</td>
+            <td>{{ exp.payment_method }}</td>
+          </tr>
+          {% else %}<tr><td colspan="5" class="empty">هزینه‌ای ثبت نشده است.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}

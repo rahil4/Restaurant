@@ -1,0 +1,39 @@
+{% extends "accounting/base.html" %}
+{% block content %}
+<section class="page active" id="page-inventory">
+  <div class="card">
+    <div class="head-row"><div><h3>موجودی انبار</h3><div class="c-sub">سطح موجودی هر قلم نسبت به حداقل مجاز</div></div><button type="button" class="btn btn-gold" onclick="openModal('inventoryModal')">+ حواله خرید</button></div>
+    <div class="table-wrap" id="inventory-table">
+      <table>
+        <thead><tr><th>کالا</th><th>واحد</th><th>موجودی</th><th>حداقل مجاز</th><th>سطح موجودی</th><th>وضعیت</th></tr></thead>
+        <tbody>
+          {% for item in rows %}
+          <tr>
+            <td>{{ item.name }}</td>
+            <td>{{ item.unit }}</td>
+            <td class="num">{{ item.stock|fa }}</td>
+            <td>{{ item.min_stock|fa }}</td>
+            <td style="min-width:150px;"><div class="prog"><i style="width:{{ item.stock_percent }}%;background:{{ 'var(--kht-danger)' if item.status == 'low' else ('var(--kht-gold)' if item.status == 'mid' else 'var(--kht-emerald)') }};"></i></div></td>
+            <td><span class="badge {{ item.status_css }}">{{ item.status_label }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<div class="overlay" id="inventoryModal" role="dialog" aria-modal="true" aria-labelledby="inventoryModalTitle">
+  <div class="modal" style="width:500px;">
+    <h2 id="inventoryModalTitle">ثبت حواله خرید</h2>
+    <p class="m-sub">تعداد کالای دریافتی را وارد کنید تا موجودی به‌روز شود</p>
+    <form method="post" action="{{ url_for('accounting.restock_inventory_choice') }}">
+      <div class="form-grid">
+        <div class="field"><label for="restockItem">کالا</label><select class="input" id="restockItem" name="item_id">{% for item in rows %}<option value="{{ item.id }}">{{ item.name }} ({{ item.unit }})</option>{% endfor %}</select></div>
+        <div class="field"><label for="restockQty">تعداد افزودن</label><input class="input" id="restockQty" name="qty" type="number" min="1" max="999" value="1"></div>
+      </div>
+      <div class="modal-actions"><button type="submit" class="btn btn-gold">ثبت حواله</button><button type="button" class="btn btn-outline" data-close-modal="inventoryModal">انصراف</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

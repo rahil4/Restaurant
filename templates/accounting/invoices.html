@@ -1,0 +1,33 @@
+{% extends "accounting/base.html" %}
+{% block content %}
+<section class="page active" id="page-invoices">
+  <div class="card">
+    <div class="head-row">
+      <div><h3>فاکتورهای فروش</h3><div class="c-sub">برای ثبت فاکتور جدید روی دکمه کلیک کنید؛ مبلغ و مالیات خودکار محاسبه می‌شود</div></div>
+      <button type="button" class="btn btn-primary" onclick="openModal('invoiceModal')">+ ثبت فاکتور جدید</button>
+    </div>
+    {% if q %}<div class="hint" style="margin-bottom:10px;">نتایج جست‌وجوی «{{ q }}» — <a href="{{ url_for('accounting.invoices') }}">پاک‌کردن جست‌وجو</a></div>{% endif %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>شماره فاکتور</th><th>مشتری / میز</th><th>اقلام</th><th>ساعت</th><th>مبلغ قابل پرداخت</th><th>نحوه پرداخت</th><th>وضعیت</th></tr></thead>
+        <tbody id="invoiceRows">
+          {% for inv in rows %}
+          <tr>
+            <td>#{{ inv.number|fa }}</td>
+            <td>{{ inv.customer }}{% if inv.order_type and inv.order_type != inv.customer %} <span class="muted">· {{ inv.order_type }}</span>{% endif %}</td>
+            <td>{{ inv.items_text }}</td>
+            <td>{{ inv.created_at|jtime }}</td>
+            <td class="num">{{ inv.total|money }}</td>
+            <td>{{ inv.payment_method }}</td>
+            <td><span class="badge {{ 'paid' if inv.status == 'پرداخت‌شده' else ('unpaid' if inv.status == 'نسیه' else 'partial') }}">{{ inv.status }}</span></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" class="empty">فاکتوری با این مشخصات یافت نشد.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="hint" style="margin-top:12px;">محاسبه: جمع اقلام ← تخفیف ← مالیات ۱۰٪ ← گرد کردن مبلغ نهایی به نزدیک‌ترین ۱٬۰۰۰ تومان</div>
+  </div>
+</section>
+{% endblock %}
