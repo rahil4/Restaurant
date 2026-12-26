@@ -402,10 +402,16 @@ class FunctionalTests(unittest.TestCase):
         self.assertEqual(r.status_code, 404)
 
     # -- سالن و تخت‌ها --------------------------------------------------- #
-    def test_home_shows_24_tables(self):
-        html = self.client.get("/").data.decode("utf-8")
+    def test_pos_shows_24_tables(self):
+        html = self.client.get("/pos").data.decode("utf-8")
         self.assertEqual(html.count("data-table-card"), 24)
         self.assertIn("وضعیت تخت‌ها", html)
+
+    def test_home_has_three_module_entries(self):
+        html = self.client.get("/").data.decode("utf-8")
+        self.assertIn('class="module-card module-pos"', html)
+        self.assertIn('class="module-card module-accounting"', html)
+        self.assertIn('class="module-card module-management"', html)
 
     def test_open_table_records_time_and_starts_timer(self):
         r = self.client.post("/tables/3/open")
@@ -586,7 +592,7 @@ class FunctionalTests(unittest.TestCase):
         self.assertIn("۱٬۵۰۰٬۰۰۰", html)
         html = self.client.get("/tables/11").data.decode("utf-8")
         self.assertIn("فاکتور نهایی تخت", html)
-        html = self.client.get("/").data.decode("utf-8")
+        html = self.client.get("/pos").data.decode("utf-8")
         self.assertIn("فاکتور نهایی", html)
         self.assertIn("/tables/11/invoice?session_id=", html)
 

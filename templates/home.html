@@ -1,0 +1,31 @@
+{% extends "module/base.html" %}
+{% set section = 'home' %}
+{% set module_label = 'سامانهٔ یکپارچهٔ رستوران' %}
+{% set page_meta = ['صفحهٔ شروع', 'ورود به صندوق، حسابداری یا مدیریت رستوران'] %}
+{% block content %}
+<section class="page active home-page">
+  <div class="home-hero card">
+    <div>
+      <span class="badge ok">سامانهٔ یکپارچهٔ خاتون</span>
+      <h2>مدیریت یکپارچهٔ رستوران سنتی خاتون</h2>
+      <p>از ثبت سفارش تا گزارش مالی و ادارهٔ پرسنل؛ هر بخش با همان تم حسابداری و دادهٔ ماندگار SQLite.</p>
+    </div>
+    <div class="home-hero-meta"><span>{{ open_count|fa }} تخت باز</span><span>{{ pos_invoice_count|fa }} فاکتور متصل به صندوق</span></div>
+  </div>
+  <div class="module-grid">
+    <a class="module-card module-pos" href="{{ url_for('main.pos_index') }}">
+      <div class="module-icon"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9h10M7 13h6"/><circle cx="17" cy="15" r="1" fill="currentColor"/></svg></div>
+      <div class="module-copy"><span class="module-kicker">ورودی اول</span><h3>صندوق</h3><p>سالن و تخت‌ها، ثبت سفارش، مشتریان و تسویهٔ سفارش‌ها</p><span class="module-link">ورود به صندوق ←</span></div>
+    </a>
+    <a class="module-card module-accounting" href="{{ url_for('accounting.dashboard') }}">
+      <div class="module-icon"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div>
+      <div class="module-copy"><span class="module-kicker">ورودی دوم</span><h3>حسابداری</h3><p>فاکتورها، هزینه‌ها، انبار، گزارش سود و مدیریت ظاهر</p><span class="module-link">ورود به حسابداری ←</span></div>
+    </a>
+    <a class="module-card module-management" href="{{ url_for('management.dashboard') }}">
+      <div class="module-icon"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2"/><circle cx="17" cy="9" r="2"/><path d="M15 20v-2a5 5 0 0 1 6-4"/></svg></div>
+      <div class="module-copy"><span class="module-kicker">ورودی سوم</span><h3>مدیریت</h3><p>کاربران، پرسنل، حضور و غیاب، حقوق و امور مالی</p><span class="module-link">ورود به مدیریت ←</span></div>
+    </a>
+  </div>
+  <div class="home-integration card"><div class="head-row"><div><h3>اتصال صندوق و حسابداری</h3><div class="c-sub">تسویهٔ هر سفارش، فاکتور متناظر را در همان تراکنش می‌سازد</div></div><a class="btn btn-outline btn-sm" href="{{ url_for('accounting.invoices') }}">مشاهدهٔ فاکتورها</a></div><div class="home-integration-flow"><span>سفارش صندوق</span><b>←</b><span>تسویه و دریافت</span><b>←</b><span>فاکتور حسابداری</span></div></div>
+</section>
+{% endblock %}

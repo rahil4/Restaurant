@@ -147,6 +147,7 @@
     $('customer-phone').value = '';
     $('save-customer').checked = false;
     $('phone-wrap').classList.add('hidden');
+    if ($('cashier-user')) $('cashier-user').value = '';
     render();
   }
 
@@ -181,6 +182,8 @@
     if (pickedId) payload.customer_id = parseInt(pickedId, 10);
     var sessEl = $('session-id');
     if (sessEl && sessEl.value) payload.session_id = parseInt(sessEl.value, 10);
+    var cashierEl = $('cashier-user');
+    if (cashierEl && cashierEl.value) payload.cashier_user_id = parseInt(cashierEl.value, 10);
 
     submitting = true;
     var btn = $('submit-order');

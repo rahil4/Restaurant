@@ -33,7 +33,7 @@
       <input type="hidden" name="session_id" value="{{ session.id }}">
       <button type="submit" class="btn btn-danger">بستن تخت</button>
     </form>
-    <a class="btn btn-ghost" href="{{ url_for('main.index') }}">بازگشت به سالن</a>
+    <a class="btn btn-ghost" href="{{ url_for('main.pos_index') }}">بازگشت به سالن</a>
   </div>
   {% if sums.due_count > 0 %}
   <p class="hint">برای بستن تخت، همهٔ سفارش‌ها را یک‌جا تسویه کنید یا تسویه‌های تکی را انجام دهید.</p>
@@ -59,13 +59,11 @@
       <div class="row-amount">{{ o.total|money }} تومان</div>
       <a class="btn btn-ghost btn-small" href="{{ url_for('main.invoice', order_no=o.order_no) }}">فاکتور</a>
       {% if o.settled_at %}
-      <form method="post" action="{{ url_for('main.order_unsettle', order_no=o.order_no) }}" class="inline-form">
-        <input type="hidden" name="next" value="{{ request.path }}">
-        <button type="submit" class="btn btn-warn btn-small">لغو تسویه</button>
-      </form>
+      <a class="btn btn-ghost btn-small" href="{{ url_for('accounting.invoices', q=o.order_no) }}">حسابداری</a>
       {% else %}
       <form method="post" action="{{ url_for('main.order_settle', order_no=o.order_no) }}" class="inline-form">
         <input type="hidden" name="next" value="{{ request.path }}">
+        <select name="payment_method" class="input" aria-label="روش پرداخت"><option>نقد</option><option>کارت بانکی</option></select>
         <button type="submit" class="btn btn-ok btn-small">دریافت وجه و تسویه</button>
       </form>
       {% endif %}
@@ -92,7 +90,7 @@
   <form method="post" action="{{ url_for('main.table_open', table_no=table_no) }}">
     <button type="submit" class="btn btn-primary btn-big">باز کردن تخت (ورود مشتری)</button>
   </form>
-  <a class="btn btn-ghost btn-big cancel-btn" href="{{ url_for('main.index') }}">بازگشت به سالن</a>
+  <a class="btn btn-ghost btn-big cancel-btn" href="{{ url_for('main.pos_index') }}">بازگشت به سالن</a>
 </section>
 {% endif %}
 {% endblock %}

@@ -205,18 +205,35 @@ def percent_label(value) -> str:
     return decimal_fa(d, 2)
 
 
-def calculate_invoice(lines, discount_percent=0):
-    """محاسبهٔ دقیق فاکتور با Decimal و گرد کردن نصف‌به‌بالا مانند Math.round."""
+def calculate_invoice(lines, discount_percent=0, discount_amount=None):
+    """محاسبهٔ دقیق فاکتور با Decimal و گرد کردن نصف‌به‌بالا مانند Math.round.
+
+    حالت عادی مانند پروتوتایپ با درصد تخفیف کار می‌کند. هنگام importٔ
+    سفارش صندوق، ``discount_amount`` مبلغ تخفیف قطعی صندوق را می‌گیرد تا
+    اسنپ‌شات سفارش بدون تغییر از دست نرود؛ درصد معادل نیز برای ذخیره در
+    فاکتور حسابداری محاسبه می‌شود.
+    """
     subtotal = sum(int(line["unit_price"]) * int(line["qty"]) for line in lines)
-    discount = parse_percent(discount_percent)
-    after_discount = Decimal(subtotal) * (Decimal(100) - discount) / Decimal(100)
+    if discount_amount is None:
+        discount = parse_percent(discount_percent)
+        after_discount = Decimal(subtotal) * (Decimal(100) - discount) / Decimal(100)
+        discount_amount = int((Decimal(subtotal) - after_discount).quantize(
+            Decimal("1"), rounding=ROUND_HALF_UP))
+    else:
+        try:
+            discount_amount = int(discount_amount)
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError("مبلغ تخفیف نامعتبر است.")
+        if discount_amount < 0 or discount_amount > subtotal:
+            raise ValueError("تخفیف نمی‌تواند بیشتر از جمع اقلام باشد.")
+        discount = (Decimal(discount_amount) * Decimal(100) / Decimal(subtotal)
+                    if subtotal else Decimal(0))
+        after_discount = Decimal(subtotal - discount_amount)
     tax_exact = after_discount * TAX_RATE
     total_exact = after_discount + tax_exact
     total = int((total_exact / Decimal(ROUNDING_TO)).quantize(
         Decimal("1"), rounding=ROUND_HALF_UP) * ROUNDING_TO)
     tax = int(tax_exact.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
-    discount_amount = int((Decimal(subtotal) - after_discount).quantize(
-        Decimal("1"), rounding=ROUND_HALF_UP))
     return {
         "subtotal": subtotal,
         "discount_percent": numeric_percent(discount),
@@ -254,7 +271,13 @@ CREATE TABLE IF NOT EXISTS accounting_invoices (
     total INTEGER NOT NULL CHECK (total >= 0),
     payment_method TEXT NOT NULL,
     status TEXT NOT NULL,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    source_type TEXT NOT NULL DEFAULT 'manual',
+    source_order_id INTEGER,
+    source_order_no INTEGER,
+    source_session_id INTEGER,
+    pos_total INTEGER,
+    settled_at TEXT
 );
 CREATE TABLE IF NOT EXISTS accounting_invoice_items (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -287,6 +310,30 @@ CREATE INDEX IF NOT EXISTS idx_acc_invoice_created ON accounting_invoices(create
 CREATE INDEX IF NOT EXISTS idx_acc_invoice_items ON accounting_invoice_items(invoice_id);
 CREATE INDEX IF NOT EXISTS idx_acc_expense_created ON accounting_expenses(created_at);
 """
+
+
+def _migrate_accounting_schema(conn: sqlite3.Connection) -> None:
+    """افزودن ارتباط صندوق به پایگاه‌های نسخهٔ قبلی، بدون حذف داده."""
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(accounting_invoices)")}
+    additions = {
+        "source_type": "TEXT NOT NULL DEFAULT 'manual'",
+        "source_order_id": "INTEGER",
+        "source_order_no": "INTEGER",
+        "source_session_id": "INTEGER",
+        "pos_total": "INTEGER",
+        "settled_at": "TEXT",
+    }
+    for name, definition in additions.items():
+        if name not in columns:
+            conn.execute(f"ALTER TABLE accounting_invoices ADD COLUMN {name} {definition}")
+    conn.execute(
+        """CREATE UNIQUE INDEX IF NOT EXISTS idx_acc_invoice_source_order
+        ON accounting_invoices(source_order_id) WHERE source_order_id IS NOT NULL"""
+    )
+    conn.execute(
+        """CREATE INDEX IF NOT EXISTS idx_acc_invoice_source_session
+        ON accounting_invoices(source_session_id) WHERE source_session_id IS NOT NULL"""
+    )
 
 
 def _meta(conn, key):
@@ -338,6 +385,7 @@ def init_accounting_db(conn: sqlite3.Connection) -> None:
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA busy_timeout = 5000")
     conn.executescript(SCHEMA)
+    _migrate_accounting_schema(conn)
     if not _meta(conn, "accounting_menu_seeded"):
         data = json.loads(MENU_FILE.read_text(encoding="utf-8"))
         for item in data["items"]:
@@ -446,6 +494,141 @@ def init_accounting_db(conn: sqlite3.Connection) -> None:
 
 
 # --------------------------------------------------------------------------- #
+#  اتصال صندوق به حسابداری و عملیات مشترک مالی
+# --------------------------------------------------------------------------- #
+POS_PAYMENT_METHODS = ("نقد", "کارت بانکی")
+
+
+def insert_expense_record(conn: sqlite3.Connection, title, category, amount,
+                          payment_method, note="", created_at=None):
+    """درج یک هزینه در همان تراکنش فراخواننده؛ بدون commit پنهان."""
+    title = str(title or "").strip()
+    category = str(category or "").strip()
+    payment_method = str(payment_method or "").strip()
+    if not title or len(title) > 120:
+        raise ValueError("شرح هزینه را وارد کنید (حداکثر ۱۲۰ نویسه).")
+    if category not in EXPENSE_CATEGORIES:
+        raise ValueError("دستهٔ هزینه نامعتبر است.")
+    try:
+        amount = int(amount)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("مبلغ هزینه نامعتبر است.")
+    if amount <= 0 or amount > MAX_MONEY:
+        raise ValueError("مبلغ هزینه باید بیشتر از صفر و در محدودهٔ مجاز باشد.")
+    if payment_method not in EXPENSE_PAYMENT_METHODS:
+        raise ValueError("روش پرداخت هزینه نامعتبر است.")
+    note = str(note or "").strip()[:500]
+    cur = conn.execute(
+        """INSERT INTO accounting_expenses
+        (title, category, amount, payment_method, note, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)""",
+        (title, category, amount, payment_method, note, created_at or utc_now_str()),
+    )
+    return cur.lastrowid
+
+
+def sync_pos_order(conn: sqlite3.Connection, order, settled_at: str,
+                   payment_method: str = "نقد", items=None):
+    """ساخت فاکتور یکتای صندوق برای یک سفارش، داخل تراکنش جاری.
+
+    اقلام از ``order_items`` کپی می‌شوند تا نام و قیمت historical سفارش حفظ
+    شود. ``pos_total`` مبلغ صندوق را جدا نگه می‌دارد و مالیات/گرد کردن
+    حسابداری طبق همان قاعدهٔ فاکتور محاسبه می‌شود.
+    """
+    if payment_method not in POS_PAYMENT_METHODS:
+        raise ValueError("روش پرداخت صندوق باید نقد یا کارت بانکی باشد.")
+    existing = conn.execute(
+        "SELECT id FROM accounting_invoices WHERE source_order_id = ?",
+        (order["id"],),
+    ).fetchone()
+    if existing is not None:
+        return existing[0]
+    if items is None:
+        items = conn.execute(
+            "SELECT * FROM order_items WHERE order_id = ? ORDER BY id", (order["id"],)
+        ).fetchall()
+    lines = []
+    for item in items:
+        menu = conn.execute(
+            "SELECT id FROM accounting_menu_items WHERE name = ? LIMIT 1",
+            (item["food_name"],),
+        ).fetchone()
+        lines.append({
+            "menu_item_id": menu[0] if menu is not None else None,
+            "name": item["food_name"],
+            "unit_price": item["unit_price"],
+            "qty": item["qty"],
+        })
+    if not lines:
+        raise ValueError("سفارش بدون قلم قابل انتقال به حسابداری نیست.")
+    calc = calculate_invoice(lines, discount_amount=order["discount"])
+    if calc["subtotal"] != order["subtotal"] or calc["after_discount"] != order["total"]:
+        raise ValueError("جمع سفارش با اقلام آن سازگار نیست.")
+    number = conn.execute(
+        "SELECT COALESCE(MAX(number), ?) AS m FROM accounting_invoices",
+        (FIRST_INVOICE_NO - 1,),
+    ).fetchone()[0] + 1
+    customer = order["customer_name"] or "مشتری حضوری"
+    order_type = "میز" if order["session_id"] else "سالن سنتی"
+    cur = conn.execute(
+        """INSERT INTO accounting_invoices
+        (number, customer, order_type, subtotal, discount_percent, discount_amount,
+         tax, total, payment_method, status, created_at, source_type,
+         source_order_id, source_order_no, source_session_id, pos_total, settled_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pos_order', ?, ?, ?, ?, ?)""",
+        (number, customer, order_type, calc["subtotal"], calc["discount_percent"],
+         calc["discount_amount"], calc["tax"], calc["total"], payment_method,
+         "پرداخت‌شده", settled_at, order["id"], order["order_no"],
+         order["session_id"], order["total"], settled_at),
+    )
+    invoice_id = cur.lastrowid
+    for line in lines:
+        conn.execute(
+            """INSERT INTO accounting_invoice_items
+            (invoice_id, menu_item_id, name, unit_price, qty, line_total)
+            VALUES (?, ?, ?, ?, ?, ?)""",
+            (invoice_id, line["menu_item_id"], line["name"], line["unit_price"],
+             line["qty"], line["unit_price"] * line["qty"]),
+        )
+    return invoice_id
+
+
+def settle_orders_with_accounting(conn: sqlite3.Connection, order_ids,
+                                  settled_at: str, payment_method: str = "نقد"):
+    """تسویه و انتقال چند سفارش در یک تراکنش؛ تکرار ایمن است."""
+    ids = list(dict.fromkeys(int(value) for value in order_ids))
+    if not ids:
+        return 0
+    placeholders = ",".join("?" for _ in ids)
+    rows = conn.execute(
+        f"SELECT * FROM orders WHERE id IN ({placeholders}) AND settled_at IS NULL ORDER BY id",
+        ids,
+    ).fetchall()
+    settled = 0
+    for order in rows:
+        cur = conn.execute(
+            "UPDATE orders SET settled_at = ? WHERE id = ? AND settled_at IS NULL",
+            (settled_at, order["id"]),
+        )
+        if cur.rowcount:
+            sync_pos_order(conn, order, settled_at, payment_method)
+            settled += 1
+    return settled
+
+
+def sync_settled_pos_orders(conn: sqlite3.Connection):
+    """انتقال سفارش‌های تسویه‌شدهٔ قدیمی که هنوز فاکتور متناظر ندارند."""
+    rows = conn.execute(
+        """SELECT o.* FROM orders o WHERE o.settled_at IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM accounting_invoices a WHERE a.source_order_id = o.id)
+        ORDER BY o.id"""
+    ).fetchall()
+    for order in rows:
+        sync_pos_order(conn, order, order["settled_at"], "نقد")
+    return len(rows)
+
+
+# --------------------------------------------------------------------------- #
 #  دسترسی داده و serialization
 # --------------------------------------------------------------------------- #
 def get_db():
@@ -490,6 +673,9 @@ def invoice_from_row(row, items_rows):
     inv["createdAt"] = inv["created_at"]
     inv["discountPercent"] = inv["discount_percent"]
     inv["discount_label"] = percent_label(inv["discount_percent"])
+    inv["sourceType"] = inv.get("source_type", "manual")
+    inv["sourceOrderNo"] = inv.get("source_order_no")
+    inv["posTotal"] = inv.get("pos_total")
     return inv
 
 
@@ -507,11 +693,13 @@ def get_invoices(q=""):
         inv = invoice_from_row(row, items)
         if needle:
             haystack = search_key(" ".join([
-                str(inv["number"]), inv["customer"], inv["order_type"],
-                inv["payment_method"], inv["status"], inv["items_text"],
+                str(inv["number"]), str(inv.get("source_order_no") or ""),
+                inv["customer"], inv["order_type"], inv["payment_method"],
+                inv["status"], inv["items_text"], inv.get("source_type", ""),
             ]))
             if numeric.isdigit():
-                matched = numeric in str(inv["number"])
+                matched = (numeric in str(inv["number"]) or
+                           numeric in str(inv.get("source_order_no") or ""))
             else:
                 matched = needle in haystack
             if not matched:
@@ -948,12 +1136,7 @@ def _create_expense():
         note = str(data.get("note") or "").strip()[:500]
         created_at = _expense_timestamp(data.get("date") or data.get("expenseDate") or data.get("expDate"))
         db.execute("BEGIN IMMEDIATE")
-        db.execute(
-            """INSERT INTO accounting_expenses
-            (title, category, amount, payment_method, note, created_at)
-            VALUES (?, ?, ?, ?, ?, ?)""",
-            (title, category, amount, payment, note, created_at),
-        )
+        insert_expense_record(db, title, category, amount, payment, note, created_at)
         db.execute("COMMIT")
         if _wants_json():
             row = db.execute("SELECT * FROM accounting_expenses ORDER BY id DESC LIMIT 1").fetchone()
@@ -1016,6 +1199,26 @@ def restock_inventory(item_id):
     except ValueError as exc:
         flash(str(exc), "err")
     return redirect(url_for("accounting.inventory"))
+
+
+@bp.post("/sync-pos")
+def sync_pos_orders():
+    """همگام‌سازی ایمن سفارش‌های تسویه‌شدهٔ پیش از این نسخه."""
+    db = get_db()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        count = sync_settled_pos_orders(db)
+        db.execute("COMMIT")
+        flash(f"{fa_num(count)} سفارش قدیمی به حسابداری منتقل شد.", "ok")
+    except ValueError as exc:
+        if db.in_transaction:
+            db.execute("ROLLBACK")
+        flash(str(exc), "err")
+    except Exception:
+        if db.in_transaction:
+            db.execute("ROLLBACK")
+        raise
+    return redirect(url_for("accounting.invoices"))
 
 
 @bp.get("/api/state")

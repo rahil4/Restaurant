@@ -1,0 +1,63 @@
+/* بازنویسی رنگ‌های صندوق با توکن‌های دقیق تم حسابداری. */
+:root {
+  --bg: var(--kht-bg); --ink: var(--kht-ink); --muted: var(--kht-muted);
+  --pomegranate: var(--kht-wine); --pomegranate-dark: var(--kht-wine-deep);
+  --gold: var(--kht-gold); --gold-soft: var(--kht-gold-soft); --card: var(--kht-card);
+  --line: var(--kht-line); --ok: var(--kht-emerald); --err: var(--kht-danger);
+  --radius: var(--kht-radius); --shadow: var(--kht-shadow); --tap: 44px;
+}
+body.module-body { background: var(--kht-bg); color: var(--kht-ink); font-family: var(--kht-font-body); line-height: 1.65; }
+.module-body a { color: var(--kht-turq-deep); }
+:root.dark .module-body a { color: var(--kht-turq); }
+.module-body .topbar { background: var(--kht-bg); color: var(--kht-ink); box-shadow: none; }
+.module-body .sidebar .brand { padding: 4px 6px 14px; font-size: inherit; }
+.module-body .container { max-width: 1080px; padding: 4px 0 40px; }
+.module-body .page-title, .module-body .panel-title { color: var(--kht-wine); }
+:root.dark .module-body .page-title, :root.dark .module-body .panel-title { color: var(--kht-gold-soft); }
+.module-body .panel, .module-body .row-item, .module-body .table-card, .module-body .row-edit {
+  background: var(--kht-card); border-color: var(--kht-line); box-shadow: var(--kht-shadow);
+}
+.module-body input[type="text"], .module-body input[type="tel"], .module-body input[type="search"], .module-body input[type="number"], .module-body input[type="password"] {
+  background: var(--kht-input); color: var(--kht-ink); border-color: var(--kht-line); border-radius: var(--kht-radius-sm);
+}
+.module-body input:focus { border-color: var(--kht-gold); box-shadow: 0 0 0 3px rgba(201,162,75,.18); }
+.module-body .btn-primary { background: var(--kht-wine); color: var(--kht-cream); }
+.module-body .btn-primary:hover { background: var(--kht-wine-deep); }
+.module-body .btn-ghost { color: var(--kht-wine); border-color: var(--kht-gold); }
+:root.dark .module-body .btn-ghost { color: var(--kht-gold-soft); }
+.module-body .btn-ghost:hover { background: rgba(201,162,75,.12); }
+.module-body .btn-ok { background: var(--kht-emerald); color: #fff; }
+.module-body .btn-warn { background: var(--kht-gold); color: var(--kht-wine-deep); }
+.module-body .btn-danger { background: var(--kht-danger); color: #fff; }
+.module-body .qty-btn { background: var(--kht-wine); border-radius: 12px; }
+.module-body .qty-btn.minus { background: var(--kht-card); color: var(--kht-wine); border-color: var(--kht-wine); }
+.module-body .dock { background: var(--kht-card); border-top-color: var(--kht-gold); right: 262px; }
+.module-body .dock-item.total, .module-body .row-amount, .module-body .r-row.r-total { color: var(--kht-wine); }
+:root.dark .module-body .dock-item.total, :root.dark .module-body .row-amount, :root.dark .module-body .r-row.r-total { color: var(--kht-gold-soft); }
+.module-body .table-card.free { background: var(--kht-card); border-color: var(--kht-line); }
+.module-body .table-card.open { background: var(--kht-card-2); border-color: var(--kht-gold); }
+.module-body .table-no { color: var(--kht-wine); }
+:root.dark .module-body .table-no { color: var(--kht-gold-soft); }
+.module-body .status-free, .module-body .ok-text { color: var(--kht-success); }
+.module-body .status-open { color: var(--kht-wine); }
+:root.dark .module-body .status-open { color: var(--kht-gold-soft); }
+.module-body .badge-ok, .module-body .badge-ok { background: var(--kht-success-bg); color: var(--kht-success); }
+.module-body .badge-off, .module-body .badge-wait { background: var(--kht-warning-bg); color: var(--kht-warning); }
+.module-body .badge-table { background: var(--kht-card-2); color: var(--kht-turq-deep); }
+.module-body .stat { background: var(--kht-card-2); border: 1px solid var(--kht-line); }
+.module-body .stat-value { color: var(--kht-wine); }
+:root.dark .module-body .stat-value { color: var(--kht-gold-soft); }
+.module-body .suggest, .module-body .jcal { background: var(--kht-card); border-color: var(--kht-line); }
+.module-body .suggest-item:hover, .module-body .jcal td button:hover { background: var(--kht-card-2); }
+.module-body .jcal td button.selected { background: var(--kht-wine); color: var(--kht-cream); }
+.module-body .receipt { color: #33241A; background: #fff; border-color: var(--kht-line); }
+.module-body .toasts { top: 12px; }
+.module-body #toasts .toast { position: static; transform: none; opacity: 1; border: 0; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+.module-body #toasts .toast-ok { background: var(--kht-success); }
+.module-body #toasts .toast-err { background: var(--kht-danger); }
+@media (max-width: 900px) { .module-body .dock { right: 0; } }
+@media print {
+  .module-body .sidebar, .module-body .topbar, .module-body .dock, .module-body #toasts, .module-body #flash-data { display: none !important; }
+  .module-body .main { padding: 0; }
+  .module-body .container { max-width: none; padding: 0; }
+}

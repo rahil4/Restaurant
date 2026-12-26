@@ -222,10 +222,15 @@
     toast(count ? faNum(count) + ' اعلان جدید: هشدار موجودی انبار' : 'اعلان جدیدی نیست');
   });
   var menuToggle = byId('menuToggle');
+  var sidebarClose = byId('sidebarClose');
   var sidebar = byId('sidebar');
+  function closeSidebar() { if (sidebar) sidebar.classList.remove('open'); }
   if (menuToggle && sidebar) menuToggle.addEventListener('click', function () { sidebar.classList.toggle('open'); });
+  if (sidebarClose) sidebarClose.addEventListener('click', closeSidebar);
   document.addEventListener('click', function (event) {
-    if (sidebar && sidebar.classList.contains('open') && !sidebar.contains(event.target) && !menuToggle.contains(event.target)) sidebar.classList.remove('open');
+    if (sidebar && sidebar.classList.contains('open') && !sidebar.contains(event.target) &&
+        (!menuToggle || !menuToggle.contains(event.target)) &&
+        (!sidebarClose || !sidebarClose.contains(event.target))) closeSidebar();
   });
 
   /* ---------- پیام‌های سرور ---------- */
